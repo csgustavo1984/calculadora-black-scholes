@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Black-Scholes | Calculadora de Opções</title>
+<title>Calculadora Black-Scholes | Precificação de Opções</title>
+<meta name="description" content="Calcule prêmios, gregas e volatilidade implícita de opções com o modelo Black-Scholes. Dados em tempo real da B3. Gratuito.">
+<meta property="og:title" content="Calculadora Black-Scholes de Opções">
+<meta property="og:description" content="Ferramenta profissional para precificação de opções com dados ao vivo da B3.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -607,7 +611,9 @@ input[type="date"]:focus {
     <div class="field">
       <label>Ticker do Ativo</label>
       <input type="text" id="ticker" placeholder="Ex: PETR4, VALE3, AAPL" value="PETR4"
-             oninput="this.value=this.value.toUpperCase()">
+             autocomplete="off" spellcheck="false" maxlength="12"
+             oninput="this.value=this.value.replace(/[^A-Z0-9.]/gi,'').toUpperCase(); tickerDebounce()"
+             onkeydown="if(event.key==='Enter'){event.preventDefault();fetchQuote();}">
     </div>
     <button class="btn-fetch" id="btnFetch" onclick="fetchQuote()">
       <div class="spinner"></div>
@@ -621,11 +627,11 @@ input[type="date"]:focus {
       <div class="fields-2">
         <div class="field">
           <label>Preço do Ativo (S)</label>
-          <input type="number" id="spot" value="27.50" step="0.01" min="0.01" oninput="calc()">
+          <input type="number" id="spot" placeholder="—" step="0.01" min="0.01" oninput="calc()" onblur="validatePositive(this)">
         </div>
         <div class="field">
           <label>Strike (K)</label>
-          <input type="number" id="strike" value="28.00" step="0.01" min="0.01" oninput="calc()">
+          <input type="number" id="strike" placeholder="—" step="0.01" min="0.01" oninput="calc()" onblur="validatePositive(this)">
         </div>
         <div class="field">
           <label>Data de Vencimento</label>
@@ -639,7 +645,7 @@ input[type="date"]:focus {
         <div class="field">
           <label>Taxa livre de risco (% a.a.) <span id="rateSrc" style="color:var(--text3);font-style:italic;font-size:10px;text-transform:none;letter-spacing:0"></span></label>
           <div style="display:flex;gap:8px;align-items:stretch">
-            <input type="number" id="rate" value="10.75" step="0.05" oninput="calc()" style="flex:1">
+            <input type="number" id="rate" value="10.75" step="0.01" min="0" oninput="calc()" style="flex:1">
             <button class="btn-di" id="btnDI" onclick="fetchDIRate()" title="Buscar taxa DI Futuro interpolada">
               DI ↗
             </button>
@@ -656,7 +662,7 @@ input[type="date"]:focus {
 
       <div class="field" style="margin-bottom:14px;margin-top:14px">
         <label>Volatilidade (% a.a.) <span id="volSrc" style="color:var(--text3);font-style:italic;font-size:10px;text-transform:none;letter-spacing:0"></span></label>
-        <input type="number" id="vol" value="35.0" step="0.1" min="0.1" oninput="calc()">
+        <input type="number" id="vol" placeholder="—" step="0.01" min="0.01" oninput="calc()">
       </div>
 
       <div class="div"></div>
@@ -883,6 +889,11 @@ function getCurrentDU() {
   return countBizDays(today, expiry);
 }
 
+function validatePositive(el) {
+  const v = parseFloat(el.value);
+  if (isNaN(v) || v <= 0) el.value = '';
+}
+
 function showMsg(id, txt, cls='') {
   const el = document.getElementById(id);
   el.textContent = txt;
@@ -915,8 +926,8 @@ function calc() {
   const pP = bs(S, K, T, r, sigma, false);
 
   // Show both prices always
-  document.getElementById('callP').textContent = isNaN(cP) ? '—' : 'R$ ' + cP.toFixed(4);
-  document.getElementById('putP' ).textContent = isNaN(pP) ? '—' : 'R$ ' + pP.toFixed(4);
+  document.getElementById('callP').textContent = isNaN(cP) ? '—' : 'R$ ' + cP.toFixed(2);
+  document.getElementById('putP' ).textContent = isNaN(pP) ? '—' : 'R$ ' + pP.toFixed(2);
 
   // Greeks for selected type
   const g = greeks(S, K, T, r, sigma, optType==='call');
@@ -1040,7 +1051,7 @@ function drawChart(S, K, T, r, sigma) {
         padding: 10,
         callbacks: {
           title: ctx => `Spot: R$ ${ctx[0].label}`,
-          label: ctx => `  ${ctx.dataset.label}: R$ ${ctx.parsed.y.toFixed(4)}`
+          label: ctx => `  ${ctx.dataset.label}: R$ ${ctx.parsed.y.toFixed(2)}`
         }
       }
     },
@@ -1051,7 +1062,7 @@ function drawChart(S, K, T, r, sigma) {
         ticks: {
           color: '#4a6080',
           maxTicksLimit: 9,
-          callback: (_, i) => 'R$' + labels[i]?.toFixed(1)
+          callback: (_, i) => 'R$' + labels[i]?.toFixed(2)
         }
       },
       y: {
@@ -1122,7 +1133,7 @@ function calcIV() {
     const diff = ivPct - histVol;
     const sign = diff >= 0 ? '+' : '';
     document.getElementById('ivHist').textContent =
-      `Vol histórica: ${histVol.toFixed(1)}%  (${sign}${diff.toFixed(1)} pp)`;
+      `Vol histórica: ${histVol.toFixed(2)}%  (${sign}${diff.toFixed(2)} pp)`;
   }
 }
 
@@ -1130,28 +1141,61 @@ function calcIV() {
    YAHOO FINANCE FETCH  (multi-proxy fallback)
 ═══════════════════════════════════════════════════ */
 
-// Build proxy URLs – tried in order until one works
-function proxyUrls(yUrl) {
-  const enc = encodeURIComponent(yUrl);
+// Build proxy URLs
+function proxyUrls(targetUrl) {
+  const enc = encodeURIComponent(targetUrl);
   return [
     `https://corsproxy.io/?${enc}`,
     `https://api.allorigins.win/raw?url=${enc}`,
-    `https://api.codetabs.com/v1/proxy?quest=${yUrl}`,
-    `https://thingproxy.freeboard.io/fetch/${yUrl}`,
+    `https://api.codetabs.com/v1/proxy?quest=${targetUrl}`,
+    `https://thingproxy.freeboard.io/fetch/${targetUrl}`,
   ];
 }
 
-async function tryFetch(url, timeoutMs = 8000) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+
+// Dispara todos os proxies em paralelo e retorna o primeiro que responder com sucesso
+async function fetchViaProxies(targetUrl, validate, timeoutMs = 7000) {
+  const proxies = proxyUrls(targetUrl);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let errors  = 0;
+    proxies.forEach(proxy => {
+      fetch(proxy, { signal: AbortSignal.timeout(timeoutMs) })
+        .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then(json => {
+          if (settled) return;
+          if (validate && !validate(json)) throw new Error('invalid');
+          settled = true;
+          resolve(json);
+        })
+        .catch(() => {
+          errors++;
+          if (errors === proxies.length && !settled) reject(new Error('all proxies failed'));
+        });
+    });
+  });
 }
 
-function processYahooData(json, ticker) {
+// Tenta fetch direto (sem proxy) e, se falhar por CORS/rede, cai nos proxies
+// Ideal para APIs que já têm CORS permissivo (ex: sistemaswebb3-listados.b3.com.br)
+async function fetchDirect(targetUrl, validate, timeoutMs = 8000) {
+  try {
+    const r = await fetch(targetUrl, { signal: AbortSignal.timeout(timeoutMs) });
+    if (r.ok) {
+      const json = await r.json();
+      if (!validate || validate(json)) return json;
+    }
+  } catch (_) { /* CORS bloqueou ou timeout — cai nos proxies */ }
+  return fetchViaProxies(targetUrl, validate, timeoutMs);
+}
+
+function processYahooData(json, ticker, skipSpot, skipVol) {
   const result = json?.chart?.result?.[0];
   if (!result) throw new Error('Ticker não encontrado');
 
-  const currentPrice = result.meta?.regularMarketPrice;
+  const currentPrice = result.meta?.regularMarketPrice
+                   || result.meta?.chartPreviousClose
+                   || result.meta?.previousClose;
   if (!currentPrice || currentPrice <= 0) throw new Error('Preço indisponível');
 
   // Historical volatility from daily closes (annualised)
@@ -1165,70 +1209,176 @@ function processYahooData(json, ticker) {
     histVol = Math.sqrt(variance * 252) * 100;
   }
 
-  // Update inputs
-  document.getElementById('spot').value = currentPrice.toFixed(2);
-  if (histVol !== null) {
-    document.getElementById('vol').value = histVol.toFixed(1);
+  if (!skipSpot) {
+    // Update spot + strike only when B3 API hasn't already filled them
+    document.getElementById('spot').value = currentPrice.toFixed(2);
+    const tick = currentPrice < 5 ? 0.5 : currentPrice < 20 ? 1 : currentPrice < 50 ? 2.5 : currentPrice < 200 ? 5 : 10;
+    document.getElementById('strike').value = (Math.round(currentPrice / tick) * tick).toFixed(2);
+    document.getElementById('sDot').className = 'dot live';
+    document.getElementById('sTxt').textContent = `${ticker}  ·  R$ ${currentPrice.toFixed(2)}`;
+  }
+
+  // Só atualiza vol se B3 oficial ainda não preencheu
+  if (!skipVol && histVol !== null) {
+    document.getElementById('vol').value = histVol.toFixed(2);
     document.getElementById('volSrc').textContent = `(histórica ${closes.length-1}d)`;
   }
 
-  // ATM strike rounded to sensible tick
-  const tick = currentPrice < 5 ? 0.5 : currentPrice < 20 ? 1 : currentPrice < 50 ? 2.5 : currentPrice < 200 ? 5 : 10;
-  document.getElementById('strike').value = (Math.round(currentPrice / tick) * tick).toFixed(2);
-
-  document.getElementById('sDot').className = 'dot live';
-  document.getElementById('sTxt').textContent = `${ticker}  ·  R$ ${currentPrice.toFixed(2)}`;
   showMsg('fetchMsg',
-    `✓ Cotação obtida  ·  Vol histórica (${closes.length-1}d): ${histVol?.toFixed(1) ?? '—'}%`,
+    `✓ ${skipSpot ? 'Vol histórica' : 'Cotação'} obtida  ·  Vol histórica (${closes.length-1}d): ${histVol?.toFixed(2) ?? '—'}%`,
     'ok');
 
   calc();
 }
 
+let _tickerTimer = null;
+function tickerDebounce() {
+  clearTimeout(_tickerTimer);
+  const v = document.getElementById('ticker').value.trim();
+  // Ticker B3 completo: 5 chars (PETR4) → dispara imediatamente
+  // 6 chars (BOVA11/ETF) → aguarda 350ms para não disparar em BOVA1 durante digitação
+  if (v.length === 5 && /^[A-Z]{4}[0-9F]$/.test(v)) {
+    fetchQuote();
+  } else if (v.length >= 4) {
+    _tickerTimer = setTimeout(fetchQuote, 350);
+  }
+}
+
+let _fetchId = 0; // identificador para cancelar buscas obsoletas
+
 async function fetchQuote() {
+  clearTimeout(_tickerTimer);
   let ticker = document.getElementById('ticker').value.trim().toUpperCase();
   if (!ticker) return;
 
-  // Auto-add .SA suffix for B3 stocks (4 letters + digit pattern)
-  if (!ticker.includes('.') && /^[A-Z]{4}[0-9F]/.test(ticker)) ticker += '.SA';
+  // padrão B3: PETR4 / PETR4F (5-6 chars) ou BOVA11 / SMAL11 (ETF/FII, 6 chars)
+  const isB3 = /^[A-Z]{4}([0-9]{1,2}|[0-9]F)$/.test(ticker);
 
-  const btn = document.getElementById('btnFetch');
+  const myId = ++_fetchId; // qualquer resultado de busca mais antiga é ignorado
+  const btn  = document.getElementById('btnFetch');
   btn.classList.add('loading');
   btn.disabled = true;
-  showMsg('fetchMsg', '', '');
-  document.getElementById('sDot').className = 'dot';
-  document.getElementById('sTxt').textContent = 'Buscando…';
+  // Limpa campos para não exibir dados obsoletos de busca anterior
+  document.getElementById('spot').value   = '';
+  document.getElementById('strike').value = '';
+  document.getElementById('vol').value    = '';
+  document.getElementById('volSrc').textContent = '';
+  document.getElementById('sDot').className     = 'dot';
+  document.getElementById('sTxt').textContent   = 'Buscando…';
+  showMsg('fetchMsg', '⟳ Buscando cotação e volatilidade…', 'inf');
 
-  // Try Yahoo Finance v8 first, then v7 as fallback endpoint
-  const yUrls = [
-    `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=60d`,
-    `https://query2.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=60d`,
-  ];
+  // ── B3 spot, B3 vol oficial e Yahoo disparam SIMULTANEAMENTE ────────────
+  let b3Filled    = false;   // flag: B3 já preencheu spot
+  let b3VolFilled = false;   // flag: B3 já preencheu vol oficial
 
-  let success = false;
+  // Tarefa 1 — API B3: spot price
+  const yTicker = (!ticker.includes('.') && isB3) ? ticker + '.SA' : ticker;
 
-  for (const yUrl of yUrls) {
-    if (success) break;
-    for (const proxy of proxyUrls(yUrl)) {
-      try {
-        showMsg('fetchMsg', `⟳ Tentando via ${new URL(proxy).hostname}…`, 'inf');
-        const json = await tryFetch(proxy, 8000);
-        processYahooData(json, ticker);
-        success = true;
-        break;
-      } catch (e) {
-        // silent – try next proxy
-      }
-    }
+  const b3Task = isB3
+    ? fetchViaProxies(
+        `https://cotacao.b3.com.br/mds/api/v1/InstrumentQuotation/${ticker}`,
+        j => j?.BizSts?.cd === 'OK' && j.Trad?.length > 0, 7000)
+      .then(json => {
+        const scty   = json.Trad[0].scty;
+        const curPrc = scty?.SctyQtn?.curPrc;
+        const desc   = scty?.desc || ticker;
+        if (!curPrc || curPrc <= 0) throw new Error('no price');
+        document.getElementById('spot').value = curPrc.toFixed(2);
+        const tick = curPrc < 5 ? 0.5 : curPrc < 20 ? 1 : curPrc < 50 ? 2.5 : curPrc < 200 ? 5 : 10;
+        document.getElementById('strike').value = (Math.round(curPrc / tick) * tick).toFixed(2);
+        document.getElementById('sDot').className = 'dot live';
+        document.getElementById('sTxt').textContent = `${ticker}  ·  R$ ${curPrc.toFixed(2)}  ·  ${desc.trim()}`;
+        if (myId !== _fetchId) return; // busca mais nova já em andamento
+        b3Filled = true;
+        calc();
+        return curPrc;
+      })
+    : Promise.reject('not B3');
+
+  // Tarefa 2 — B3 Volatilidade Anualizada oficial
+  const b3VolTask = isB3
+    ? (() => {
+        const payload = btoa(JSON.stringify({language:'pt-br', keyword:ticker, pageNumber:1, pageSize:'20'}));
+        const b3VolUrl = `https://sistemaswebb3-listados.b3.com.br/securitiesVolatilityProxy/SecuritiesVolatilityCall/GetListVolatilities/${payload}`;
+        return fetchDirect(b3VolUrl,
+          j => Array.isArray(j?.results) && j.results.length > 0, 8000)
+          .then(json => {
+            const r = json.results.find(x => x.code?.toUpperCase() === ticker);
+            if (!r) throw new Error('ticker not in vol results');
+            const vol1 = parseFloat((r.annualizedVolatility1 || '').replace(',', '.'));
+            if (isNaN(vol1) || vol1 <= 0) throw new Error('invalid vol');
+            document.getElementById('vol').value = vol1.toFixed(2);
+            document.getElementById('volSrc').textContent = '(B3 oficial · 1m)';
+            if (myId !== _fetchId) return; // resultado obsoleto
+            b3VolFilled = true;
+            calc();
+            return vol1;
+          });
+      })()
+    : Promise.reject('not B3');
+
+  // Tarefa 3 — Yahoo Finance: vol histórica (+ spot se B3 falhar)
+  const allYahooProxied = [
+    `https://query1.finance.yahoo.com/v8/finance/chart/${yTicker}?interval=1d&range=60d`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${yTicker}?interval=1d&range=60d`,
+  ].flatMap(u => proxyUrls(u));
+
+  const yahooTask = new Promise((resolve, reject) => {
+    let errors = 0, settled = false;
+    allYahooProxied.forEach(proxy => {
+      fetch(proxy, { signal: AbortSignal.timeout(8000) })
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+        .then(j => {
+          if (settled) return;
+          if (!j?.chart?.result?.[0]) throw new Error();
+          settled = true; resolve(j);
+        })
+        .catch(() => { if (++errors === allYahooProxied.length && !settled) reject(); });
+    });
+  }).then(json => {
+    // skipSpot = B3 já preencheu spot; skipVol = B3 oficial já preencheu vol
+    processYahooData(json, ticker, b3Filled, b3VolFilled);
+    return json;
+  });
+
+  // Aguarda as três tarefas terminarem (independentemente de sucesso/falha)
+  let b3Result, b3VolResult, yahooResult;
+  try {
+    [b3Result, b3VolResult, yahooResult] = await Promise.allSettled([b3Task, b3VolTask, yahooTask]);
+  } catch(e) {
+    btn.classList.remove('loading'); btn.disabled = false; return;
   }
+  if (myId !== _fetchId) { btn.classList.remove('loading'); btn.disabled = false; return; }
 
-  if (!success) {
+  const spotOk = b3Result.status    === 'fulfilled' || yahooResult.status === 'fulfilled';
+  const volOk  = b3VolResult.status === 'fulfilled' || yahooResult.status === 'fulfilled';
+
+  if (!spotOk && !volOk) {
+    // Nem cotação nem vol foram encontradas
     showMsg('fetchMsg',
-      '⚠ Não foi possível buscar a cotação (todos os proxies falharam). Preencha os campos manualmente.',
+      '⚠ Não foi possível buscar dados (B3 e Yahoo falharam). Preencha manualmente.',
       'err');
-    document.getElementById('sDot').className = 'dot manual';
+    document.getElementById('sDot').className   = 'dot manual';
     document.getElementById('sTxt').textContent = 'Entrada manual';
+  } else if (!spotOk) {
+    // Vol encontrada, mas não a cotação
+    showMsg('fetchMsg',
+      '⚠ Cotação não encontrada — preencha o preço do ativo manualmente.',
+      'err');
+    document.getElementById('sDot').className   = 'dot manual';
+    document.getElementById('sTxt').textContent = 'Entrada manual';
+  } else if (b3VolResult.status === 'fulfilled') {
+    // Cotação e vol B3 oficial — melhor cenário
+    const vol1 = b3VolResult.value;
+    showMsg('fetchMsg', `✓ Cotação e volatilidade B3 oficial obtidas  ·  Vol anualizada (1m): ${vol1?.toFixed(2) ?? '—'}%`, 'ok');
+  } else if (!volOk) {
+    // Cotação OK, mas vol não disponível para este ativo
+    document.getElementById('volSrc').textContent = '(indisponível)';
+    showMsg('fetchMsg',
+      '✓ Cotação obtida  ·  ⚠ Volatilidade não encontrada para este ativo — preencha manualmente.',
+      'inf');
   }
+  // Se yahooResult fulfilled + vol, processYahooData já exibiu a mensagem
 
   btn.classList.remove('loading');
   btn.disabled = false;
@@ -1411,7 +1561,13 @@ function toISO(d) {
 
 function isBizDay(d) {
   const dw = d.getDay();
-  return dw !== 0 && dw !== 6 && !FERIADOS_ANBIMA.has(toISO(d));
+  if (dw === 0 || dw === 6) return false;                 // fim de semana
+  if (FERIADOS_ANBIMA.has(toISO(d))) return false;        // feriado nacional/SP
+  // B3 fecha em Véspera de Natal (24/12) e Véspera do Ano Novo (31/12) todo ano
+  const mm = d.getMonth(); // 0-indexed  (11 = dezembro)
+  const dd = d.getDate();
+  if (mm === 11 && (dd === 24 || dd === 31)) return false;
+  return true;
 }
 
 // Count business days: d1 exclusive → d2 inclusive
@@ -1428,6 +1584,7 @@ function countBizDays(d1, d2) {
 }
 
 // Count weekday holidays between d1 (exclusive) and d2 (inclusive)
+// Inclui vésperas de Natal (24/12) e Ano Novo (31/12) como não-úteis B3
 function countHolidaysInRange(d1, d2) {
   if (d2 <= d1) return 0;
   let count = 0;
@@ -1435,7 +1592,11 @@ function countHolidaysInRange(d1, d2) {
   cur.setDate(cur.getDate() + 1);
   while (cur <= d2) {
     const dw = cur.getDay();
-    if (dw !== 0 && dw !== 6 && FERIADOS_ANBIMA.has(toISO(cur))) count++;
+    if (dw !== 0 && dw !== 6) {
+      const mm = cur.getMonth(), dd = cur.getDate();
+      if (FERIADOS_ANBIMA.has(toISO(cur)) || (mm === 11 && (dd === 24 || dd === 31)))
+        count++;
+    }
     cur.setDate(cur.getDate() + 1);
   }
   return count;
@@ -1471,7 +1632,6 @@ function onExpiryChange() {
 /* ═══════════════════════════════════════════════════
    DI FUTURO — INTERPOLAÇÃO LINEAR
 ═══════════════════════════════════════════════════ */
-const DI_MONTHS = ['F','G','H','J','K','M','N','Q','U','V','X','Z'];
 
 function firstBizDayOfMonth(year, month) {   // month: 0-indexed
   let d = new Date(year, month, 1);
@@ -1479,60 +1639,33 @@ function firstBizDayOfMonth(year, month) {   // month: 0-indexed
   return d;
 }
 
-function getDIContracts(today, maxMonths) {
-  maxMonths = maxMonths || 36;
-  const contracts = [];
-  const d = new Date(today); d.setDate(1);
-  for (let i = 0; i < maxMonths; i++) {
-    const year     = d.getFullYear();
-    const month    = d.getMonth();          // 0-indexed
-    const maturity = firstBizDayOfMonth(year, month);
-    if (maturity > today) {
-      contracts.push({
-        ticker   : `DI1${DI_MONTHS[month]}${String(year).slice(-2)}.SA`,
-        maturity : maturity,
-        label    : maturity.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
-      });
-    }
-    d.setMonth(d.getMonth() + 1);
-  }
-  return contracts;
-}
 
-async function fetchSingleDI(ticker) {
-  const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=5d`;
-  const proxies = [
-    `https://corsproxy.io/?${encodeURIComponent(yUrl)}`,
-    `https://api.allorigins.win/raw?url=${encodeURIComponent(yUrl)}`,
-    `https://api.codetabs.com/v1/proxy?quest=${yUrl}`,
-  ];
-  for (const proxy of proxies) {
-    try {
-      const res = await fetch(proxy, { signal: AbortSignal.timeout(6000) });
-      if (!res.ok) continue;
-      const json = await res.json();
-      const price = json?.chart?.result?.[0]?.meta?.regularMarketPrice;
-      if (!price || price <= 0) continue;
-      // Yield % directly (e.g. 13.75)
-      if (price > 0.5 && price < 100) return { ticker, price };
-      // PU format (e.g. 88000) — approximate annual yield
-      if (price > 10000) {
-        const yld = (100000 / price - 1) * 252 * 100;
-        if (yld > 0 && yld < 50) return { ticker, price: yld };
-      }
-    } catch(e) { /* try next proxy */ }
-  }
+
+// Meta SELIC % a.a. — série BCB 4189 (retorna diretamente em % a.a., ex: 14.75)
+async function fetchSELIC_BCB() {
+  try {
+    const url = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.4189/dados/ultimos/1?formato=json';
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error('BCB 4189');
+    const json = await res.json();
+    const val  = parseFloat(json?.[0]?.valor);
+    if (!isNaN(val) && val > 0) return val;   // já em % a.a.
+  } catch(e) {}
   return null;
 }
 
+// CDI diário — série BCB 11 (retorna % a.d. → converte para % a.a.)
 async function fetchCDI_BCB() {
   try {
     const url = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.11/dados/ultimos/1?formato=json';
     const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) throw new Error('BCB');
+    if (!res.ok) throw new Error('BCB 11');
     const json = await res.json();
-    const val  = parseFloat(json?.[0]?.valor);
-    if (!isNaN(val) && val > 0) return val;
+    const val  = parseFloat(json?.[0]?.valor);   // % ao dia, ex: 0.0534
+    if (!isNaN(val) && val > 0) {
+      // Converte taxa diária → anual: (1 + r_d/100)^252 − 1
+      return (Math.pow(1 + val / 100, 252) - 1) * 100;
+    }
   } catch(e) {}
   return null;
 }
@@ -1568,42 +1701,65 @@ async function fetchDIRate(silent) {
   btn.textContent = '⟳';
   btn.disabled = true;
 
-  // Build contract list and annotate with du
-  const contracts = getDIContracts(today, 36);
-  let lo = null, hi = null;
-  for (const c of contracts) {
-    c.du = countBizDays(today, c.maturity);
-    if (c.du <= du)      lo = c;
-    else if (hi === null) hi = c;
-  }
+  // ── Busca curva DI completa via API oficial B3 — proxies em paralelo ───
+  const b3Url  = 'https://cotacao.b3.com.br/mds/api/v1/DerivativeQuotation/DI1';
+
+  let allContracts = null;
+  try {
+    const json = await fetchViaProxies(b3Url,
+      j => j?.BizSts?.cd === 'OK' && Array.isArray(j.Scty) && j.Scty.length > 0, 8000);
+    allContracts = json.Scty
+        .map(s => {
+          const mCode = s?.asset?.AsstSummry?.mtrtyCode;
+          const rate  = s?.SctyQtn?.curPrc;
+          if (!mCode || rate == null) return null;
+          const mat = new Date(mCode + 'T00:00:00');
+          return {
+            symb    : s.symb || '',
+            maturity: mat,
+            rate    : rate,           // já em % a.a. (ex: 14.302)
+            label   : mat.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
+          };
+        })
+        .filter(c => c && c.rate > 0 && c.rate < 50)
+        .sort((a, b) => a.maturity - b.maturity);
+  } catch(e) { allContracts = null; }
 
   let rate      = null;
   let methodTxt = '';
   let rowHtml   = '';
 
-  if (lo && hi) {
-    const [loRes, hiRes] = await Promise.all([fetchSingleDI(lo.ticker), fetchSingleDI(hi.ticker)]);
-    if (loRes && hiRes && loRes.price > 0 && hiRes.price > 0 && loRes.price < 100 && hiRes.price < 100) {
-      const w = (du - lo.du) / (hi.du - lo.du);
-      rate      = loRes.price + w * (hiRes.price - loRes.price);
-      methodTxt = `Interpolação linear: ${lo.ticker} (${lo.label}) ↔ ${hi.ticker} (${hi.label})`;
-      rowHtml   = `📌 ${lo.ticker} <span style="color:var(--text3)">(${lo.label}, ${lo.du} du)</span>: <b>${loRes.price.toFixed(4)}%</b><br>`
-                + `📌 ${hi.ticker} <span style="color:var(--text3)">(${hi.label}, ${hi.du} du)</span>: <b>${hiRes.price.toFixed(4)}%</b><br>`
+  if (allContracts && allContracts.length > 0) {
+    // Encontra vértice imediatamente anterior (lo) e posterior (hi) ao vencimento
+    let lo = null, hi = null;
+    for (const c of allContracts) {
+      if (c.maturity < expiry) {
+        lo = c;          // atualiza até o último antes do vencimento
+      } else if (c.maturity > expiry) {
+        hi = c; break;   // primeiro após o vencimento → para
+      } else {
+        lo = c; hi = null; break;   // vencimento coincide exatamente
+      }
+    }
+    if (lo) lo.du = countBizDays(today, lo.maturity);
+    if (hi) hi.du = countBizDays(today, hi.maturity);
+
+    if (lo && hi) {
+      const wDenom = hi.du - lo.du;
+      const w = wDenom !== 0 ? (du - lo.du) / wDenom : 0.5;
+      rate      = lo.rate + w * (hi.rate - lo.rate);
+      methodTxt = `Interpolação linear B3: ${lo.symb} (${lo.label}) ↔ ${hi.symb} (${hi.label})`;
+      rowHtml   = `📌 ${lo.symb} <span style="color:var(--text3)">(${lo.label}, ${lo.du} du)</span>: <b>${lo.rate.toFixed(4)}%</b><br>`
+                + `📌 ${hi.symb} <span style="color:var(--text3)">(${hi.label}, ${hi.du} du)</span>: <b>${hi.rate.toFixed(4)}%</b><br>`
                 + `⚖ w=${w.toFixed(4)} &rarr; <b style="color:var(--accent)">${rate.toFixed(4)}%</b> a.a. (${du} du)`;
-    }
-  } else if (hi) {
-    const hiRes = await fetchSingleDI(hi.ticker);
-    if (hiRes && hiRes.price > 0 && hiRes.price < 100) {
-      rate      = hiRes.price;
-      methodTxt = `Vértice único: ${hi.ticker} (${hi.label})`;
-      rowHtml   = `📍 ${hi.ticker} (${hi.label}): <b>${rate.toFixed(4)}%</b> a.a.`;
-    }
-  } else if (lo) {
-    const loRes = await fetchSingleDI(lo.ticker);
-    if (loRes && loRes.price > 0 && loRes.price < 100) {
-      rate      = loRes.price;
-      methodTxt = `Extrapolação: ${lo.ticker} (${lo.label})`;
-      rowHtml   = `📍 ${lo.ticker} (${lo.label}): <b>${rate.toFixed(4)}%</b> a.a.`;
+    } else if (lo) {
+      rate      = lo.rate;
+      methodTxt = `Vértice B3: ${lo.symb} (${lo.label})`;
+      rowHtml   = `📍 ${lo.symb} (${lo.label}, ${lo.du} du): <b>${rate.toFixed(4)}%</b> a.a.`;
+    } else if (hi) {
+      rate      = hi.rate;
+      methodTxt = `Vértice B3: ${hi.symb} (${hi.label})`;
+      rowHtml   = `📍 ${hi.symb} (${hi.label}, ${hi.du} du): <b>${rate.toFixed(4)}%</b> a.a.`;
     }
   }
 
@@ -1650,6 +1806,11 @@ async function fetchDIRate(silent) {
     if (isBizDay(d)) count++;
   }
   document.getElementById('expiryDate').value = toISO(d);
+  // Restringe seleção de datas: mínimo amanhã, máximo 5 anos
+  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+  const maxDate   = new Date(today); maxDate.setFullYear(maxDate.getFullYear() + 5);
+  document.getElementById('expiryDate').min = toISO(tomorrow);
+  document.getElementById('expiryDate').max = toISO(maxDate);
 
   const du       = countBizDays(today, d);
   const holidays = countHolidaysInRange(today, d);
@@ -1662,6 +1823,15 @@ async function fetchDIRate(silent) {
       : '';
 
   calc();
+
+  // Busca a Meta SELIC como taxa livre de risco padrão
+  fetchSELIC_BCB().then(selic => {
+    if (selic !== null) {
+      document.getElementById('rate').value = selic.toFixed(2);
+      document.getElementById('rateSrc').textContent = `(SELIC BCB ${new Date().toLocaleDateString('pt-BR')})`;
+      calc();
+    }
+  });
 })();
 </script>
 </body>

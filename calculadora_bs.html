@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora Black-Scholes | Precificação de Opções</title>
+<meta name="description" content="Calcule prêmios, gregas e volatilidade implícita de opções com o modelo Black-Scholes. Dados em tempo real da B3. Gratuito.">
+<meta property="og:title" content="Calculadora Black-Scholes de Opções">
+<meta property="og:description" content="Ferramenta profissional para precificação de opções com dados ao vivo da B3.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg:       #070d1a;
+  --bg2:      #0d1526;
+  --card:     #101c32;
+  --card2:    #152040;
+  --border:   #1b2d4a;
+  --border2:  #253d5e;
+  --accent:   #00e5b0;
+  --adim:     rgba(0,229,176,0.13);
+  --adim2:    rgba(0,229,176,0.06);
+  --blue:     #4a9eff;
+  --red:      #ff5470;
+  --yellow:   #ffd166;
+  --text:     #deeaf8;
+  --text2:    #8fa3c0;
+  --text3:    #4a6080;
+  --shadow:   0 8px 40px rgba(0,0,0,0.55);
+  --r:        12px;
+  --r2:       8px;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── subtle grid background ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,229,176,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,176,0.025) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none; z-index: 0;
+}
+
+/* ── glow blob ── */
+body::after {
+  content: '';
+  position: fixed;
+  top: -20%; left: 40%;
+  width: 700px; height: 700px;
+  background: radial-gradient(circle, rgba(0,229,176,0.055) 0%, transparent 70%);
+  pointer-events: none; z-index: 0;
+}
+
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 18px 70px;
+  position: relative; z-index: 1;
+}
+
+/* ══════════════════════════════
+   HEADER
+══════════════════════════════ */
+header {
+  text-align: center;
+  padding: 38px 0 34px;
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--accent);
+  opacity: .75;
+  margin-bottom: 14px;
+}
+h1 {
+  font-size: clamp(26px, 5vw, 46px);
+  font-weight: 800;
+  letter-spacing: -1px;
+  background: linear-gradient(130deg, #fff 30%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 12px;
+  line-height: 1.1;
+}
+.sub {
+  color: var(--text2);
+  font-size: 15px;
+  max-width: 480px;
+  margin: 0 auto;
+  line-height: 1.65;
+}
+
+/* ══════════════════════════════
+   CARD
+══════════════════════════════ */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 26px 26px 28px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%);
+  opacity: .35;
+}
+.card-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 22px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  opacity: .85;
+}
+
+/* ══════════════════════════════
+   CALC GRID
+══════════════════════════════ */
+.calc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+}
+@media (max-width: 680px) { .calc-grid { grid-template-columns: 1fr; } }
+
+/* ── Ticker row ── */
+.ticker-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+.ticker-row .field { flex: 1; min-width: 0; }
+
+/* ── Field ── */
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .8px;
+  color: var(--text3);
+  text-transform: uppercase;
+}
+.field input {
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: var(--r2);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 10px 13px;
+  outline: none;
+  transition: border-color .18s, box-shadow .18s;
+  width: 100%;
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  -moz-appearance: textfield;
+}
+.field input::-webkit-outer-spin-button,
+.field input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--adim2);
+}
+.field input[type="text"] { text-transform: uppercase; }
+
+.fields-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+  margin-bottom: 13px;
+}
+
+/* ── Toggle ── */
+.toggle-row { display: flex; gap: 8px; }
+.tog {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: var(--r2);
+  border: 1px solid var(--border2);
+  background: var(--bg2);
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .18s;
+  letter-spacing: 1.5px;
+}
+.tog:hover { border-color: var(--text3); }
+.tog.c { background: var(--adim); border-color: var(--accent); color: var(--accent); box-shadow: 0 0 14px rgba(0,229,176,.18); }
+.tog.p { background: rgba(255,84,112,.13); border-color: var(--red); color: var(--red); box-shadow: 0 0 14px rgba(255,84,112,.18); }
+
+/* ── Fetch button ── */
+.btn-fetch {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  background: var(--adim);
+  border: 1px solid var(--accent);
+  border-radius: var(--r2);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s;
+  white-space: nowrap;
+  letter-spacing: .5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 96px;
+  justify-content: center;
+}
+.btn-fetch:hover { background: rgba(0,229,176,.22); }
+.btn-fetch:disabled { opacity: .4; cursor: not-allowed; }
+.spinner {
+  width: 14px; height: 14px;
+  border: 2px solid rgba(0,229,176,.3);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .55s linear infinite;
+  display: none;
+}
+.btn-fetch.loading .spinner { display: block; }
+.btn-fetch.loading .btxt { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Divider ── */
+.div { height: 1px; background: var(--border); margin: 16px 0; }
+
+/* ── Status badge ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text3);
+  padding: 4px 10px;
+  background: var(--bg2);
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text3);
+}
+.dot.live { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse 2s infinite; }
+.dot.manual { background: var(--yellow); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+/* ── Msg ── */
+.msg {
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  display: none;
+}
+.msg.err { color: var(--red); background: rgba(255,84,112,.1); display: block; }
+.msg.ok  { color: var(--accent); background: var(--adim2); display: block; }
+.msg.inf { color: var(--blue); background: rgba(74,158,255,.1); display: block; }
+
+/* ══════════════════════════════
+   RESULTS PANEL
+══════════════════════════════ */
+.results-panel { display: flex; flex-direction: column; gap: 14px; }
+
+/* Price cards */
+.price-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pc {
+  background: var(--bg2);
+  border-radius: var(--r2);
+  padding: 15px 14px;
+  border: 1px solid var(--border2);
+  text-align: center;
+}
+.pc.call { border-color: rgba(0,229,176,.35); }
+.pc.put  { border-color: rgba(255,84,112,.35); }
+.pc .plabel {
+  font-size: 10px; font-weight: 800;
+  letter-spacing: 2.5px; text-transform: uppercase;
+  margin-bottom: 7px;
+}
+.pc.call .plabel { color: var(--accent); }
+.pc.put  .plabel { color: var(--red); }
+.pc .pval {
+  font-size: 26px; font-weight: 800;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+.pc.call .pval { color: var(--accent); }
+.pc.put  .pval { color: var(--red); }
+.pc .psub {
+  font-size: 10px;
+  color: var(--text3);
+  margin-top: 5px;
+}
+
+/* Greeks */
+.greek-label {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 2px; color: var(--text3);
+  text-transform: uppercase; margin-bottom: 9px;
+}
+.greeks-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+@media (max-width: 900px) { .greeks-row { grid-template-columns: repeat(3, 1fr); } }
+.gk {
+  background: var(--bg2);
+  border-radius: var(--r2);
+  padding: 9px 6px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+.gk-name  { font-size: 10px; color: var(--text3); font-style: italic; margin-bottom: 3px; }
+.gk-sym   { font-size: 15px; font-weight: 700; color: var(--blue); margin-bottom: 2px; }
+.gk-val   { font-size: 12px; font-weight: 600; font-family: 'SF Mono', monospace; color: var(--text); }
+
+/* Parity */
+.parity {
+  font-size: 11px;
+  color: var(--text3);
+  padding: 8px 11px;
+  background: var(--bg2);
+  border-radius: 6px;
+  line-height: 1.65;
+}
+.parity span { color: var(--text2); }
+
+/* ══════════════════════════════
+   CHART
+══════════════════════════════ */
+.chart-wrap { position: relative; height: 290px; }
+.chart-legend {
+  margin-top: 13px;
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--text2);
+  align-items: center;
+}
+.leg { display: flex; align-items: center; gap: 6px; }
+.leg-line {
+  width: 22px; height: 2px;
+  border-radius: 2px;
+}
+.leg-line.solid { background: var(--blue); }
+.leg-line.dashed {
+  background: var(--accent);
+  background: repeating-linear-gradient(90deg, var(--accent) 0, var(--accent) 5px, transparent 5px, transparent 8px);
+}
+.leg-line.spot {
+  background: repeating-linear-gradient(90deg, var(--yellow) 0, var(--yellow) 4px, transparent 4px, transparent 7px);
+}
+.leg-line.be {
+  background: repeating-linear-gradient(90deg, var(--red) 0, var(--red) 3px, transparent 3px, transparent 6px);
+}
+
+/* ══════════════════════════════
+   IMPLIED VOL
+══════════════════════════════ */
+.iv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: flex-end;
+}
+@media (max-width: 560px) {
+  .iv-grid { grid-template-columns: 1fr 1fr; }
+  .iv-grid .btn-calc { grid-column: 1/-1; }
+}
+.btn-calc {
+  padding: 10px 20px;
+  background: linear-gradient(135deg, var(--accent), #00b38b);
+  border: none;
+  border-radius: var(--r2);
+  color: #060e1c;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: opacity .18s, transform .1s;
+  letter-spacing: .3px;
+  white-space: nowrap;
+}
+.btn-calc:hover  { opacity: .9; transform: translateY(-1px); }
+.btn-calc:active { transform: translateY(0); }
+
+.iv-result {
+  margin-top: 18px;
+  padding: 18px 20px;
+  background: var(--bg2);
+  border-radius: var(--r2);
+  border: 1px solid var(--border2);
+  display: none;
+}
+.iv-result.show { display: block; }
+.iv-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.iv-lbl { font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+.iv-val {
+  font-size: 38px;
+  font-weight: 800;
+  font-family: 'SF Mono', monospace;
+  color: var(--yellow);
+  letter-spacing: -1.5px;
+  line-height: 1;
+}
+.iv-interp { font-size: 13px; color: var(--text2); font-style: italic; }
+.iv-hist   { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+.iv-bar-outer { margin-top: 2px; }
+.iv-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--text3);
+  margin-bottom: 4px;
+  letter-spacing: .3px;
+}
+.iv-track {
+  height: 5px;
+  background: var(--border2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.iv-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--yellow), var(--red));
+  border-radius: 3px;
+  transition: width .5s ease;
+  width: 0%;
+}
+
+/* ── DI Button ── */
+.btn-di {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  background: rgba(74,158,255,.12);
+  border: 1px solid var(--blue);
+  border-radius: var(--r2);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s;
+  white-space: nowrap;
+  letter-spacing: .5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.btn-di:hover { background: rgba(74,158,255,.22); }
+.btn-di:disabled { opacity: .4; cursor: not-allowed; }
+.btn-di.loading { opacity: .7; }
+
+/* ── DI Info Card ── */
+.di-card {
+  display: none;
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: rgba(74,158,255,.07);
+  border: 1px solid rgba(74,158,255,.25);
+  border-radius: var(--r2);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.di-card.show { display: block; }
+.di-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.di-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--blue);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.di-vertex {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  border: 1px solid var(--border2);
+  background: var(--bg2);
+  font-family: 'SF Mono', monospace;
+  color: var(--text2);
+  font-size: 11px;
+}
+.di-vertex.active { border-color: var(--blue); color: var(--blue); }
+.di-result-rate {
+  font-size: 22px;
+  font-weight: 800;
+  font-family: 'SF Mono', monospace;
+  color: var(--blue);
+  letter-spacing: -1px;
+}
+.di-method { font-size: 10px; color: var(--text3); margin-top: 6px; font-style: italic; }
+.di-expiry { color: var(--yellow); font-weight: 600; }
+
+/* ── Date picker dark ── */
+input[type="date"] {
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: var(--r2);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 10px 13px;
+  outline: none;
+  transition: border-color .18s, box-shadow .18s;
+  width: 100%;
+  font-family: 'Inter', system-ui, sans-serif;
+  cursor: pointer;
+  color-scheme: dark;
+}
+input[type="date"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--adim2);
+}
+/* du badge abaixo do date picker */
+.du-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--text3);
+}
+.du-badge b { color: var(--accent); font-family: 'SF Mono', monospace; }
+.du-badge .holiday-warn { color: var(--yellow); font-size: 10px; }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ══ HEADER ══════════════════════════════ -->
+<header>
+  <div class="eyebrow">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <path d="M3 3v18h18"/><path d="M7 16l4-8 4 6 3-4"/>
+    </svg>
+    Derivativos · Opções
+  </div>
+  <h1>Calculadora Black-Scholes</h1>
+  <p class="sub">Precificação de opções em tempo real com cotações automáticas via Yahoo Finance e cálculo de volatilidade implícita</p>
+</header>
+
+<!-- ══ MAIN CALCULATOR ════════════════════════ -->
+<div class="card">
+  <div class="card-title">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+    </svg>
+    Calculadora Principal
+  </div>
+
+  <!-- Ticker -->
+  <div class="ticker-row">
+    <div class="field">
+      <label>Ticker do Ativo</label>
+      <input type="text" id="ticker" placeholder="Ex: PETR4, VALE3, AAPL" value="PETR4"
+             autocomplete="off" spellcheck="false" maxlength="12"
+             oninput="this.value=this.value.replace(/[^A-Z0-9.]/gi,'').toUpperCase(); tickerDebounce()"
+             onkeydown="if(event.key==='Enter'){event.preventDefault();fetchQuote();}">
+    </div>
+    <button class="btn-fetch" id="btnFetch" onclick="fetchQuote()">
+      <div class="spinner"></div>
+      <span class="btxt">⟳ Buscar</span>
+    </button>
+  </div>
+
+  <div class="calc-grid">
+    <!-- ── Inputs ── -->
+    <div>
+      <div class="fields-2">
+        <div class="field">
+          <label>Preço do Ativo (S)</label>
+          <input type="number" id="spot" placeholder="—" step="0.01" min="0.01" oninput="calc()" onblur="validatePositive(this)">
+        </div>
+        <div class="field">
+          <label>Strike (K)</label>
+          <input type="number" id="strike" placeholder="—" step="0.01" min="0.01" oninput="calc()" onblur="validatePositive(this)">
+        </div>
+        <div class="field">
+          <label>Data de Vencimento</label>
+          <input type="date" id="expiryDate" onchange="onExpiryChange()">
+          <div class="du-badge" id="duBadge" style="display:none">
+            <span>📅</span>
+            <span>Dias úteis (ANBIMA): <b id="duCount">—</b></span>
+            <span class="holiday-warn" id="holidayWarn"></span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Taxa livre de risco (% a.a.) <span id="rateSrc" style="color:var(--text3);font-style:italic;font-size:10px;text-transform:none;letter-spacing:0"></span></label>
+          <div style="display:flex;gap:8px;align-items:stretch">
+            <input type="number" id="rate" value="10.75" step="0.01" min="0" oninput="calc()" style="flex:1">
+            <button class="btn-di" id="btnDI" onclick="fetchDIRate()" title="Buscar taxa DI Futuro interpolada">
+              DI ↗
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DI Futuro Info Card -->
+      <div class="di-card" id="diCard">
+        <div class="di-title">📈 DI Futuro — Interpolação Linear</div>
+        <div class="di-row" id="diRow">—</div>
+        <div class="di-method" id="diMethod"></div>
+      </div>
+
+      <div class="field" style="margin-bottom:14px;margin-top:14px">
+        <label>Volatilidade (% a.a.) <span id="volSrc" style="color:var(--text3);font-style:italic;font-size:10px;text-transform:none;letter-spacing:0"></span></label>
+        <input type="number" id="vol" placeholder="—" step="0.01" min="0.01" oninput="calc()">
+      </div>
+
+      <div class="div"></div>
+
+      <div class="field" style="margin-bottom:12px">
+        <label>Tipo de opção</label>
+        <div class="toggle-row">
+          <button class="tog c" id="btnC" onclick="setType('call')">CALL</button>
+          <button class="tog"   id="btnP" onclick="setType('put')">PUT</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="badge">
+          <span class="dot manual" id="sDot"></span>
+          <span id="sTxt">Entrada manual</span>
+        </span>
+        <span id="fetchMsg" class="msg"></span>
+      </div>
+    </div>
+
+    <!-- ── Results ── -->
+    <div class="results-panel">
+      <div class="price-row">
+        <div class="pc call">
+          <div class="plabel">CALL</div>
+          <div class="pval" id="callP">—</div>
+          <div class="psub">Prêmio teórico</div>
+        </div>
+        <div class="pc put">
+          <div class="plabel">PUT</div>
+          <div class="pval" id="putP">—</div>
+          <div class="psub">Prêmio teórico</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="greek-label">Gregas</div>
+        <div class="greeks-row">
+          <div class="gk"><div class="gk-name">delta</div><div class="gk-sym">Δ</div><div class="gk-val" id="gD">—</div></div>
+          <div class="gk"><div class="gk-name">gamma</div><div class="gk-sym">Γ</div><div class="gk-val" id="gG">—</div></div>
+          <div class="gk"><div class="gk-name">theta/d</div><div class="gk-sym">Θ</div><div class="gk-val" id="gT">—</div></div>
+          <div class="gk"><div class="gk-name">vega/1%</div><div class="gk-sym">V</div><div class="gk-val" id="gV">—</div></div>
+          <div class="gk"><div class="gk-name">rho/1%</div><div class="gk-sym">ρ</div><div class="gk-val" id="gR">—</div></div>
+        </div>
+      </div>
+
+      <div class="parity">
+        Paridade Put-Call: <span id="parTxt">—</span>
+      </div>
+    </div>
+  </div><!-- /calc-grid -->
+</div><!-- /card -->
+
+<!-- ══ PAYOFF CHART ════════════════════════ -->
+<div class="card">
+  <div class="card-title">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+    Gráfico de Payoff
+  </div>
+  <div class="chart-wrap">
+    <canvas id="payoffChart"></canvas>
+  </div>
+  <div class="chart-legend">
+    <div class="leg"><div class="leg-line solid"></div>P&amp;L no vencimento</div>
+    <div class="leg"><div class="leg-line dashed"></div>Valor teórico atual</div>
+    <div class="leg"><div class="leg-line spot"></div>Preço atual</div>
+    <div class="leg"><div class="leg-line be"></div>Breakeven</div>
+  </div>
+</div>
+
+<!-- ══ IMPLIED VOL ════════════════════════ -->
+<div class="card">
+  <div class="card-title">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+    </svg>
+    Volatilidade Implícita
+  </div>
+  <p style="font-size:13px;color:var(--text2);margin-bottom:18px;line-height:1.6">
+    Informe o prêmio negociado no mercado. O método <strong style="color:var(--text)">Newton-Raphson</strong> inverte a fórmula Black-Scholes e encontra a volatilidade implícita em milissegundos.
+  </p>
+  <div class="iv-grid">
+    <div class="field">
+      <label>Prêmio de mercado</label>
+      <input type="number" id="ivPrice" placeholder="Ex: 1.85" step="0.01" min="0.001" oninput="calcIV()">
+    </div>
+    <div class="field">
+      <label>Tipo</label>
+      <div class="toggle-row" style="height:42px">
+        <button class="tog c" id="ivBtnC" onclick="setIVType('call')">CALL</button>
+        <button class="tog"   id="ivBtnP" onclick="setIVType('put')">PUT</button>
+      </div>
+    </div>
+    <button class="btn-calc" onclick="calcIV()">Calcular IV</button>
+  </div>
+
+  <div class="iv-result" id="ivResult">
+    <div class="iv-top">
+      <div>
+        <div class="iv-lbl">Volatilidade Implícita</div>
+        <div class="iv-val" id="ivVal">—</div>
+      </div>
+      <div style="text-align:right">
+        <div class="iv-interp" id="ivInterp">—</div>
+        <div class="iv-hist" id="ivHist">—</div>
+      </div>
+    </div>
+    <div class="iv-bar-outer">
+      <div class="iv-scale">
+        <span>0%</span><span>15%</span><span>30%</span><span>50%</span><span>80%</span><span>100%+</span>
+      </div>
+      <div class="iv-track">
+        <div class="iv-fill" id="ivFill"></div>
+      </div>
+    </div>
+  </div>
+  <span id="ivMsg" class="msg" style="margin-top:12px"></span>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+/* ═══════════════════════════════════════════════════
+   BLACK-SCHOLES ENGINE
+═══════════════════════════════════════════════════ */
+
+// Approximation: Abramowitz & Stegun, accurate to ~7 decimal places
+function normCDF(x) {
+  const a1 =  0.254829592, a2 = -0.284496736, a3 = 1.421413741,
+        a4 = -1.453152027, a5 =  1.061405429, p  = 0.3275911;
+  const sign = x < 0 ? -1 : 1;
+  x = Math.abs(x) / Math.SQRT2;
+  const t = 1 / (1 + p * x);
+  const y = 1 - (((((a5*t + a4)*t + a3)*t + a2)*t + a1)*t) * Math.exp(-x*x);
+  return 0.5 * (1 + sign * y);
+}
+function normPDF(x) { return Math.exp(-0.5*x*x) / Math.sqrt(2*Math.PI); }
+
+function bs(S, K, T, r, sigma, isCall) {
+  if (S <= 0 || K <= 0 || sigma <= 0) return NaN;
+  if (T <= 0) return Math.max(0, isCall ? S - K : K - S);
+  const sq = Math.sqrt(T);
+  const d1 = (Math.log(S/K) + (r + 0.5*sigma*sigma)*T) / (sigma*sq);
+  const d2 = d1 - sigma*sq;
+  if (isCall) return S*normCDF(d1)  - K*Math.exp(-r*T)*normCDF(d2);
+  else        return K*Math.exp(-r*T)*normCDF(-d2) - S*normCDF(-d1);
+}
+
+function greeks(S, K, T, r, sigma, isCall) {
+  const zero = { delta:0, gamma:0, theta:0, vega:0, rho:0 };
+  if (S<=0||K<=0||sigma<=0) return zero;
+  if (T <= 0) return { delta: isCall?(S>K?1:0):(S<K?-1:0), gamma:0, theta:0, vega:0, rho:0 };
+  const sq = Math.sqrt(T);
+  const d1 = (Math.log(S/K) + (r + 0.5*sigma*sigma)*T) / (sigma*sq);
+  const d2 = d1 - sigma*sq;
+  const nd1 = normPDF(d1);
+  const eRT = Math.exp(-r*T);
+  const delta = isCall ? normCDF(d1) : normCDF(d1) - 1;
+  const gamma = nd1 / (S * sigma * sq);
+  const theta = isCall
+    ? (-(S * nd1 * sigma) / (2*sq) - r * K * eRT * normCDF( d2)) / 365
+    : (-(S * nd1 * sigma) / (2*sq) + r * K * eRT * normCDF(-d2)) / 365;
+  const vega = S * nd1 * sq / 100;          // per 1% change in σ
+  const rho  = isCall
+    ?  K * T * eRT * normCDF( d2) / 100    // per 1% change in r
+    : -K * T * eRT * normCDF(-d2) / 100;
+  return { delta, gamma, theta, vega, rho };
+}
+
+// Newton-Raphson implied volatility solver
+function impliedVol(mktPrice, S, K, T, r, isCall) {
+  if (T <= 0 || mktPrice <= 0 || S <= 0 || K <= 0) return null;
+  const intrinsic = Math.max(0, isCall ? S - K*Math.exp(-r*T) : K*Math.exp(-r*T) - S);
+  if (mktPrice < intrinsic - 0.0005) return null;  // below theoretical min
+  let sigma = 0.30;  // initial guess
+  for (let i = 0; i < 200; i++) {
+    const price = bs(S, K, T, r, sigma, isCall);
+    const sq    = Math.sqrt(T);
+    const d1    = (Math.log(S/K) + (r + 0.5*sigma*sigma)*T) / (sigma*sq);
+    const vega  = S * normPDF(d1) * sq;
+    const diff  = price - mktPrice;
+    if (Math.abs(diff) < 1e-8) return sigma;
+    if (Math.abs(vega) < 1e-10) break;
+    sigma -= diff / vega;
+    if (sigma <= 0.0001) sigma = 0.0001;
+    if (sigma > 20) return null;
+  }
+  return (Math.abs(bs(S, K, T, r, sigma, isCall) - mktPrice) < 0.005) ? sigma : null;
+}
+
+/* ═══════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════ */
+let optType   = 'call';
+let ivOptType = 'call';
+let chartObj  = null;
+
+/* ═══════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════ */
+const f4  = v => isNaN(v)||v==null ? '—' : v.toFixed(4);
+const f2  = v => isNaN(v)||v==null ? '—' : v.toFixed(2);
+const fSgn= v => isNaN(v)||v==null ? '—' : (v>=0?'+':'')+v.toFixed(4);
+
+function getP() {
+  const S     = parseFloat(document.getElementById('spot').value);
+  const K     = parseFloat(document.getElementById('strike').value);
+  const r     = parseFloat(document.getElementById('rate').value) / 100;
+  const sigma = parseFloat(document.getElementById('vol').value) / 100;
+  const du    = getCurrentDU();
+  const T     = du > 0 ? du / 252 : 0;   // Convenção B3: du / 252
+  return { S, K, T, r, sigma, du };
+}
+
+// Lê o du atual da data de vencimento selecionada
+function getCurrentDU() {
+  const val = document.getElementById('expiryDate').value;
+  if (!val) return 0;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const expiry = new Date(val + 'T00:00:00');
+  return countBizDays(today, expiry);
+}
+
+function validatePositive(el) {
+  const v = parseFloat(el.value);
+  if (isNaN(v) || v <= 0) el.value = '';
+}
+
+function showMsg(id, txt, cls='') {
+  const el = document.getElementById(id);
+  el.textContent = txt;
+  el.className = 'msg' + (cls ? ' '+cls : '');
+}
+
+function setType(t) {
+  optType = t;
+  document.getElementById('btnC').className = 'tog' + (t==='call' ? ' c' : '');
+  document.getElementById('btnP').className = 'tog' + (t==='put'  ? ' p' : '');
+  calc();
+}
+
+function setIVType(t) {
+  ivOptType = t;
+  document.getElementById('ivBtnC').className = 'tog' + (t==='call' ? ' c' : '');
+  document.getElementById('ivBtnP').className = 'tog' + (t==='put'  ? ' p' : '');
+  calcIV();
+}
+
+/* ═══════════════════════════════════════════════════
+   MAIN CALCULATION
+═══════════════════════════════════════════════════ */
+function calc() {
+  const { S, K, T, r, sigma } = getP();
+  if ([S,K,T,r,sigma].some(v => isNaN(v))) return;
+  if (S<=0 || K<=0 || sigma<=0 || T<0) return;
+
+  const cP = bs(S, K, T, r, sigma, true);
+  const pP = bs(S, K, T, r, sigma, false);
+
+  // Show both prices always
+  document.getElementById('callP').textContent = isNaN(cP) ? '—' : 'R$ ' + cP.toFixed(2);
+  document.getElementById('putP' ).textContent = isNaN(pP) ? '—' : 'R$ ' + pP.toFixed(2);
+
+  // Greeks for selected type
+  const g = greeks(S, K, T, r, sigma, optType==='call');
+  document.getElementById('gD').textContent = f4(g.delta);
+  document.getElementById('gG').textContent = f4(g.gamma);
+  document.getElementById('gT').textContent = fSgn(g.theta);
+  document.getElementById('gV').textContent = f4(g.vega);
+  document.getElementById('gR').textContent = fSgn(g.rho);
+
+  // Put-call parity check
+  const parity = cP - pP - (S - K*Math.exp(-r*T));
+  document.getElementById('parTxt').innerHTML =
+    `C − P = <b style="color:var(--accent)">${f4(cP)}</b> − <b style="color:var(--red)">${f4(pP)}</b> = ${f4(cP-pP)} &nbsp;|&nbsp; S − Ke<sup>−rT</sup> = ${f4(S - K*Math.exp(-r*T))} &nbsp;|&nbsp; erro: ${Math.abs(parity).toExponential(2)}`;
+
+  drawChart(S, K, T, r, sigma);
+  calcIV();  // refresh IV if market price is set
+}
+
+/* ═══════════════════════════════════════════════════
+   PAYOFF CHART
+═══════════════════════════════════════════════════ */
+
+// Custom plugin: vertical lines for spot price & breakeven, horizontal zero
+const vLinesPlugin = {
+  id: 'vLines',
+  afterDraw(chart) {
+    const { ctx, chartArea: ca, scales, config } = chart;
+    const { spotP, beP } = config._vlines || {};
+
+    function vline(val, color, dash) {
+      if (val === undefined || isNaN(val)) return;
+      const x = scales.x.getPixelForValue(val);
+      if (x < ca.left || x > ca.right) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x, ca.top);
+      ctx.lineTo(x, ca.bottom);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash(dash);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Zero line
+    const y0 = scales.y.getPixelForValue(0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ca.left, y0);
+    ctx.lineTo(ca.right, y0);
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([]);
+    ctx.stroke();
+    ctx.restore();
+
+    vline(spotP, 'rgba(255,209,102,0.7)',  [5, 4]);
+    vline(beP,   'rgba(255,84,112,0.55)', [3, 4]);
+  }
+};
+Chart.register(vLinesPlugin);
+
+function drawChart(S, K, T, r, sigma) {
+  const STEPS = 90;
+  const range = 0.38;
+  const lo = S * (1 - range), hi = S * (1 + range);
+  const labels = [], expiry = [], current = [];
+
+  const prem = bs(S, K, T, r, sigma, optType==='call');
+
+  for (let i = 0; i <= STEPS; i++) {
+    const p = lo + (hi - lo) * i / STEPS;
+    labels.push(+p.toFixed(2));
+    expiry.push(+(bs(p, K, 1e-9, r, sigma, optType==='call') - prem).toFixed(5));
+    current.push(+(bs(p, K, T,   r, sigma, optType==='call') - prem).toFixed(5));
+  }
+
+  const breakeven = optType==='call' ? K + prem : K - prem;
+
+  const chartData = {
+    labels,
+    datasets: [
+      {
+        label: 'P&L no vencimento',
+        data: expiry,
+        borderColor: '#4a9eff',
+        backgroundColor: 'rgba(74,158,255,0.07)',
+        borderWidth: 2.5,
+        fill: true,
+        tension: 0.1,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+      },
+      {
+        label: 'Valor teórico atual',
+        data: current,
+        borderColor: '#00e5b0',
+        backgroundColor: 'rgba(0,229,176,0.04)',
+        borderWidth: 2,
+        fill: false,
+        tension: 0.35,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        borderDash: [6, 5],
+      }
+    ]
+  };
+
+  const chartOpts = {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#152040',
+        borderColor: '#253d5e',
+        borderWidth: 1,
+        titleColor: '#8fa3c0',
+        bodyColor: '#deeaf8',
+        padding: 10,
+        callbacks: {
+          title: ctx => `Spot: R$ ${ctx[0].label}`,
+          label: ctx => `  ${ctx.dataset.label}: R$ ${ctx.parsed.y.toFixed(2)}`
+        }
+      }
+    },
+    scales: {
+      x: {
+        grid:   { color: 'rgba(255,255,255,0.04)' },
+        border: { color: '#1b2d4a' },
+        ticks: {
+          color: '#4a6080',
+          maxTicksLimit: 9,
+          callback: (_, i) => 'R$' + labels[i]?.toFixed(2)
+        }
+      },
+      y: {
+        grid:   { color: 'rgba(255,255,255,0.04)' },
+        border: { color: '#1b2d4a' },
+        ticks: { color: '#4a6080', callback: v => 'R$' + v.toFixed(2) }
+      }
+    }
+  };
+
+  if (chartObj) {
+    chartObj.data = chartData;
+    chartObj.options = chartOpts;
+    chartObj.config._vlines = { spotP: S, beP: breakeven };
+    chartObj.update('none');
+  } else {
+    const ctx = document.getElementById('payoffChart').getContext('2d');
+    chartObj = new Chart(ctx, { type: 'line', data: chartData, options: chartOpts });
+    chartObj.config._vlines = { spotP: S, beP: breakeven };
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   IMPLIED VOL
+═══════════════════════════════════════════════════ */
+function calcIV() {
+  const mkt = parseFloat(document.getElementById('ivPrice').value);
+  const res = document.getElementById('ivResult');
+  const msg = document.getElementById('ivMsg');
+  msg.className = 'msg';
+
+  if (isNaN(mkt) || mkt <= 0) { res.classList.remove('show'); return; }
+
+  const { S, K, T, r } = getP();
+  if ([S,K,T,r].some(v => isNaN(v)) || S<=0||K<=0||T<=0) return;
+
+  const iv = impliedVol(mkt, S, K, T, r, ivOptType==='call');
+
+  if (iv === null) {
+    res.classList.remove('show');
+    showMsg('ivMsg',
+      'Não foi possível calcular a vol implícita. Verifique se o prêmio é compatível com os parâmetros informados.',
+      'err');
+    return;
+  }
+
+  res.classList.add('show');
+  msg.className = 'msg';
+
+  const ivPct = iv * 100;
+  document.getElementById('ivVal').textContent = ivPct.toFixed(2) + '%';
+
+  // Progress bar (capped at 100%)
+  document.getElementById('ivFill').style.width = Math.min(100, ivPct) + '%';
+
+  // Interpretation
+  let interp = '';
+  if      (ivPct < 15) interp = '🔵 Volatilidade muito baixa';
+  else if (ivPct < 25) interp = '🟢 Volatilidade baixa';
+  else if (ivPct < 40) interp = '🟡 Volatilidade moderada';
+  else if (ivPct < 60) interp = '🟠 Volatilidade alta';
+  else                 interp = '🔴 Volatilidade muito alta';
+  document.getElementById('ivInterp').textContent = interp;
+
+  // Vs historical vol
+  const histVol = parseFloat(document.getElementById('vol').value);
+  if (!isNaN(histVol) && histVol > 0) {
+    const diff = ivPct - histVol;
+    const sign = diff >= 0 ? '+' : '';
+    document.getElementById('ivHist').textContent =
+      `Vol histórica: ${histVol.toFixed(2)}%  (${sign}${diff.toFixed(2)} pp)`;
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   YAHOO FINANCE FETCH  (multi-proxy fallback)
+═══════════════════════════════════════════════════ */
+
+// Build proxy URLs
+function proxyUrls(targetUrl) {
+  const enc = encodeURIComponent(targetUrl);
+  return [
+    `https://corsproxy.io/?${enc}`,
+    `https://api.allorigins.win/raw?url=${enc}`,
+    `https://api.codetabs.com/v1/proxy?quest=${targetUrl}`,
+    `https://thingproxy.freeboard.io/fetch/${targetUrl}`,
+  ];
+}
+
+
+// Dispara todos os proxies em paralelo e retorna o primeiro que responder com sucesso
+async function fetchViaProxies(targetUrl, validate, timeoutMs = 7000) {
+  const proxies = proxyUrls(targetUrl);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let errors  = 0;
+    proxies.forEach(proxy => {
+      fetch(proxy, { signal: AbortSignal.timeout(timeoutMs) })
+        .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then(json => {
+          if (settled) return;
+          if (validate && !validate(json)) throw new Error('invalid');
+          settled = true;
+          resolve(json);
+        })
+        .catch(() => {
+          errors++;
+          if (errors === proxies.length && !settled) reject(new Error('all proxies failed'));
+        });
+    });
+  });
+}
+
+// Tenta fetch direto (sem proxy) e, se falhar por CORS/rede, cai nos proxies
+// Ideal para APIs que já têm CORS permissivo (ex: sistemaswebb3-listados.b3.com.br)
+async function fetchDirect(targetUrl, validate, timeoutMs = 8000) {
+  try {
+    const r = await fetch(targetUrl, { signal: AbortSignal.timeout(timeoutMs) });
+    if (r.ok) {
+      const json = await r.json();
+      if (!validate || validate(json)) return json;
+    }
+  } catch (_) { /* CORS bloqueou ou timeout — cai nos proxies */ }
+  return fetchViaProxies(targetUrl, validate, timeoutMs);
+}
+
+function processYahooData(json, ticker, skipSpot, skipVol) {
+  const result = json?.chart?.result?.[0];
+  if (!result) throw new Error('Ticker não encontrado');
+
+  const currentPrice = result.meta?.regularMarketPrice
+                   || result.meta?.chartPreviousClose
+                   || result.meta?.previousClose;
+  if (!currentPrice || currentPrice <= 0) throw new Error('Preço indisponível');
+
+  // Historical volatility from daily closes (annualised)
+  const closes = (result.indicators?.quote?.[0]?.close || []).filter(c => c != null && c > 0);
+  let histVol = null;
+  if (closes.length > 5) {
+    const rets = [];
+    for (let i = 1; i < closes.length; i++) rets.push(Math.log(closes[i] / closes[i-1]));
+    const mean = rets.reduce((a,b)=>a+b,0) / rets.length;
+    const variance = rets.reduce((a,b)=>a+(b-mean)**2,0) / (rets.length-1);
+    histVol = Math.sqrt(variance * 252) * 100;
+  }
+
+  if (!skipSpot) {
+    // Update spot + strike only when B3 API hasn't already filled them
+    document.getElementById('spot').value = currentPrice.toFixed(2);
+    const tick = currentPrice < 5 ? 0.5 : currentPrice < 20 ? 1 : currentPrice < 50 ? 2.5 : currentPrice < 200 ? 5 : 10;
+    document.getElementById('strike').value = (Math.round(currentPrice / tick) * tick).toFixed(2);
+    document.getElementById('sDot').className = 'dot live';
+    document.getElementById('sTxt').textContent = `${ticker}  ·  R$ ${currentPrice.toFixed(2)}`;
+  }
+
+  // Só atualiza vol se B3 oficial ainda não preencheu
+  if (!skipVol && histVol !== null) {
+    document.getElementById('vol').value = histVol.toFixed(2);
+    document.getElementById('volSrc').textContent = `(histórica ${closes.length-1}d)`;
+  }
+
+  showMsg('fetchMsg',
+    `✓ ${skipSpot ? 'Vol histórica' : 'Cotação'} obtida  ·  Vol histórica (${closes.length-1}d): ${histVol?.toFixed(2) ?? '—'}%`,
+    'ok');
+
+  calc();
+}
+
+let _tickerTimer = null;
+function tickerDebounce() {
+  clearTimeout(_tickerTimer);
+  const v = document.getElementById('ticker').value.trim();
+  // Ticker B3 completo: 5 chars (PETR4) → dispara imediatamente
+  // 6 chars (BOVA11/ETF) → aguarda 350ms para não disparar em BOVA1 durante digitação
+  if (v.length === 5 && /^[A-Z]{4}[0-9F]$/.test(v)) {
+    fetchQuote();
+  } else if (v.length >= 4) {
+    _tickerTimer = setTimeout(fetchQuote, 350);
+  }
+}
+
+let _fetchId = 0; // identificador para cancelar buscas obsoletas
+
+async function fetchQuote() {
+  clearTimeout(_tickerTimer);
+  let ticker = document.getElementById('ticker').value.trim().toUpperCase();
+  if (!ticker) return;
+
+  // padrão B3: PETR4 / PETR4F (5-6 chars) ou BOVA11 / SMAL11 (ETF/FII, 6 chars)
+  const isB3 = /^[A-Z]{4}([0-9]{1,2}|[0-9]F)$/.test(ticker);
+
+  const myId = ++_fetchId; // qualquer resultado de busca mais antiga é ignorado
+  const btn  = document.getElementById('btnFetch');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  // Limpa campos para não exibir dados obsoletos de busca anterior
+  document.getElementById('spot').value   = '';
+  document.getElementById('strike').value = '';
+  document.getElementById('vol').value    = '';
+  document.getElementById('volSrc').textContent = '';
+  document.getElementById('sDot').className     = 'dot';
+  document.getElementById('sTxt').textContent   = 'Buscando…';
+  showMsg('fetchMsg', '⟳ Buscando cotação e volatilidade…', 'inf');
+
+  // ── B3 spot, B3 vol oficial e Yahoo disparam SIMULTANEAMENTE ────────────
+  let b3Filled    = false;   // flag: B3 já preencheu spot
+  let b3VolFilled = false;   // flag: B3 já preencheu vol oficial
+
+  // Tarefa 1 — API B3: spot price
+  const yTicker = (!ticker.includes('.') && isB3) ? ticker + '.SA' : ticker;
+
+  const b3Task = isB3
+    ? fetchViaProxies(
+        `https://cotacao.b3.com.br/mds/api/v1/InstrumentQuotation/${ticker}`,
+        j => j?.BizSts?.cd === 'OK' && j.Trad?.length > 0, 7000)
+      .then(json => {
+        const scty   = json.Trad[0].scty;
+        const curPrc = scty?.SctyQtn?.curPrc;
+        const desc   = scty?.desc || ticker;
+        if (!curPrc || curPrc <= 0) throw new Error('no price');
+        document.getElementById('spot').value = curPrc.toFixed(2);
+        const tick = curPrc < 5 ? 0.5 : curPrc < 20 ? 1 : curPrc < 50 ? 2.5 : curPrc < 200 ? 5 : 10;
+        document.getElementById('strike').value = (Math.round(curPrc / tick) * tick).toFixed(2);
+        document.getElementById('sDot').className = 'dot live';
+        document.getElementById('sTxt').textContent = `${ticker}  ·  R$ ${curPrc.toFixed(2)}  ·  ${desc.trim()}`;
+        if (myId !== _fetchId) return; // busca mais nova já em andamento
+        b3Filled = true;
+        calc();
+        return curPrc;
+      })
+    : Promise.reject('not B3');
+
+  // Tarefa 2 — B3 Volatilidade Anualizada oficial
+  const b3VolTask = isB3
+    ? (() => {
+        const payload = btoa(JSON.stringify({language:'pt-br', keyword:ticker, pageNumber:1, pageSize:'20'}));
+        const b3VolUrl = `https://sistemaswebb3-listados.b3.com.br/securitiesVolatilityProxy/SecuritiesVolatilityCall/GetListVolatilities/${payload}`;
+        return fetchDirect(b3VolUrl,
+          j => Array.isArray(j?.results) && j.results.length > 0, 8000)
+          .then(json => {
+            const r = json.results.find(x => x.code?.toUpperCase() === ticker);
+            if (!r) throw new Error('ticker not in vol results');
+            const vol1 = parseFloat((r.annualizedVolatility1 || '').replace(',', '.'));
+            if (isNaN(vol1) || vol1 <= 0) throw new Error('invalid vol');
+            document.getElementById('vol').value = vol1.toFixed(2);
+            document.getElementById('volSrc').textContent = '(B3 oficial · 1m)';
+            if (myId !== _fetchId) return; // resultado obsoleto
+            b3VolFilled = true;
+            calc();
+            return vol1;
+          });
+      })()
+    : Promise.reject('not B3');
+
+  // Tarefa 3 — Yahoo Finance: vol histórica (+ spot se B3 falhar)
+  const allYahooProxied = [
+    `https://query1.finance.yahoo.com/v8/finance/chart/${yTicker}?interval=1d&range=60d`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${yTicker}?interval=1d&range=60d`,
+  ].flatMap(u => proxyUrls(u));
+
+  const yahooTask = new Promise((resolve, reject) => {
+    let errors = 0, settled = false;
+    allYahooProxied.forEach(proxy => {
+      fetch(proxy, { signal: AbortSignal.timeout(8000) })
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+        .then(j => {
+          if (settled) return;
+          if (!j?.chart?.result?.[0]) throw new Error();
+          settled = true; resolve(j);
+        })
+        .catch(() => { if (++errors === allYahooProxied.length && !settled) reject(); });
+    });
+  }).then(json => {
+    // skipSpot = B3 já preencheu spot; skipVol = B3 oficial já preencheu vol
+    processYahooData(json, ticker, b3Filled, b3VolFilled);
+    return json;
+  });
+
+  // Aguarda as três tarefas terminarem (independentemente de sucesso/falha)
+  let b3Result, b3VolResult, yahooResult;
+  try {
+    [b3Result, b3VolResult, yahooResult] = await Promise.allSettled([b3Task, b3VolTask, yahooTask]);
+  } catch(e) {
+    btn.classList.remove('loading'); btn.disabled = false; return;
+  }
+  if (myId !== _fetchId) { btn.classList.remove('loading'); btn.disabled = false; return; }
+
+  const spotOk = b3Result.status    === 'fulfilled' || yahooResult.status === 'fulfilled';
+  const volOk  = b3VolResult.status === 'fulfilled' || yahooResult.status === 'fulfilled';
+
+  if (!spotOk && !volOk) {
+    // Nem cotação nem vol foram encontradas
+    showMsg('fetchMsg',
+      '⚠ Não foi possível buscar dados (B3 e Yahoo falharam). Preencha manualmente.',
+      'err');
+    document.getElementById('sDot').className   = 'dot manual';
+    document.getElementById('sTxt').textContent = 'Entrada manual';
+  } else if (!spotOk) {
+    // Vol encontrada, mas não a cotação
+    showMsg('fetchMsg',
+      '⚠ Cotação não encontrada — preencha o preço do ativo manualmente.',
+      'err');
+    document.getElementById('sDot').className   = 'dot manual';
+    document.getElementById('sTxt').textContent = 'Entrada manual';
+  } else if (b3VolResult.status === 'fulfilled') {
+    // Cotação e vol B3 oficial — melhor cenário
+    const vol1 = b3VolResult.value;
+    showMsg('fetchMsg', `✓ Cotação e volatilidade B3 oficial obtidas  ·  Vol anualizada (1m): ${vol1?.toFixed(2) ?? '—'}%`, 'ok');
+  } else if (!volOk) {
+    // Cotação OK, mas vol não disponível para este ativo
+    document.getElementById('volSrc').textContent = '(indisponível)';
+    showMsg('fetchMsg',
+      '✓ Cotação obtida  ·  ⚠ Volatilidade não encontrada para este ativo — preencha manualmente.',
+      'inf');
+  }
+  // Se yahooResult fulfilled + vol, processYahooData já exibiu a mensagem
+
+  btn.classList.remove('loading');
+  btn.disabled = false;
+}
+
+/* ═══════════════════════════════════════════════════
+   CALENDÁRIO ANBIMA — 1.263 FERIADOS (2001–2099)
+═══════════════════════════════════════════════════ */
+const FERIADOS_ANBIMA = new Set([
+  "2001-01-01","2001-02-26","2001-02-27","2001-04-13","2001-04-21","2001-05-01","2001-06-14","2001-09-07",
+  "2001-10-12","2001-11-02","2001-11-15","2001-12-25","2002-01-01","2002-02-11","2002-02-12","2002-03-29",
+  "2002-04-21","2002-05-01","2002-05-30","2002-09-07","2002-10-12","2002-11-02","2002-11-15","2002-12-25",
+  "2003-01-01","2003-03-03","2003-03-04","2003-04-18","2003-04-21","2003-05-01","2003-06-19","2003-09-07",
+  "2003-10-12","2003-11-02","2003-11-15","2003-12-25","2004-01-01","2004-02-23","2004-02-24","2004-04-09",
+  "2004-04-21","2004-05-01","2004-06-10","2004-09-07","2004-10-12","2004-11-02","2004-11-15","2004-12-25",
+  "2005-01-01","2005-02-07","2005-02-08","2005-03-25","2005-04-21","2005-05-01","2005-05-26","2005-09-07",
+  "2005-10-12","2005-11-02","2005-11-15","2005-12-25","2006-01-01","2006-02-27","2006-02-28","2006-04-14",
+  "2006-04-21","2006-05-01","2006-06-15","2006-09-07","2006-10-12","2006-11-02","2006-11-15","2006-12-25",
+  "2007-01-01","2007-02-19","2007-02-20","2007-04-06","2007-04-21","2007-05-01","2007-06-07","2007-09-07",
+  "2007-10-12","2007-11-02","2007-11-15","2007-12-25","2008-01-01","2008-02-04","2008-02-05","2008-03-21",
+  "2008-04-21","2008-05-01","2008-05-22","2008-09-07","2008-10-12","2008-11-02","2008-11-15","2008-12-25",
+  "2009-01-01","2009-02-23","2009-02-24","2009-04-10","2009-04-21","2009-05-01","2009-06-11","2009-09-07",
+  "2009-10-12","2009-11-02","2009-11-15","2009-12-25","2010-01-01","2010-02-15","2010-02-16","2010-04-02",
+  "2010-04-21","2010-05-01","2010-06-03","2010-09-07","2010-10-12","2010-11-02","2010-11-15","2010-12-25",
+  "2011-01-01","2011-03-07","2011-03-08","2011-04-21","2011-04-22","2011-05-01","2011-06-23","2011-09-07",
+  "2011-10-12","2011-11-02","2011-11-15","2011-12-25","2012-01-01","2012-02-20","2012-02-21","2012-04-06",
+  "2012-04-21","2012-05-01","2012-06-07","2012-09-07","2012-10-12","2012-11-02","2012-11-15","2012-12-25",
+  "2013-01-01","2013-02-11","2013-02-12","2013-03-29","2013-04-21","2013-05-01","2013-05-30","2013-09-07",
+  "2013-10-12","2013-11-02","2013-11-15","2013-12-25","2014-01-01","2014-03-03","2014-03-04","2014-04-18",
+  "2014-04-21","2014-05-01","2014-06-19","2014-09-07","2014-10-12","2014-11-02","2014-11-15","2014-12-25",
+  "2015-01-01","2015-02-16","2015-02-17","2015-04-03","2015-04-21","2015-05-01","2015-06-04","2015-09-07",
+  "2015-10-12","2015-11-02","2015-11-15","2015-12-25","2016-01-01","2016-02-08","2016-02-09","2016-03-25",
+  "2016-04-21","2016-05-01","2016-05-26","2016-09-07","2016-10-12","2016-11-02","2016-11-15","2016-12-25",
+  "2017-01-01","2017-02-27","2017-02-28","2017-04-14","2017-04-21","2017-05-01","2017-06-15","2017-09-07",
+  "2017-10-12","2017-11-02","2017-11-15","2017-12-25","2018-01-01","2018-02-12","2018-02-13","2018-03-30",
+  "2018-04-21","2018-05-01","2018-05-31","2018-09-07","2018-10-12","2018-11-02","2018-11-15","2018-12-25",
+  "2019-01-01","2019-03-04","2019-03-05","2019-04-19","2019-04-21","2019-05-01","2019-06-20","2019-09-07",
+  "2019-10-12","2019-11-02","2019-11-15","2019-12-25","2020-01-01","2020-02-24","2020-02-25","2020-04-10",
+  "2020-04-21","2020-05-01","2020-06-11","2020-09-07","2020-10-12","2020-11-02","2020-11-15","2020-12-25",
+  "2021-01-01","2021-02-15","2021-02-16","2021-04-02","2021-04-21","2021-05-01","2021-06-03","2021-09-07",
+  "2021-10-12","2021-11-02","2021-11-15","2021-12-25","2022-01-01","2022-02-28","2022-03-01","2022-04-15",
+  "2022-04-21","2022-05-01","2022-06-16","2022-09-07","2022-10-12","2022-11-02","2022-11-15","2022-12-25",
+  "2023-01-01","2023-02-20","2023-02-21","2023-04-07","2023-04-21","2023-05-01","2023-06-08","2023-09-07",
+  "2023-10-12","2023-11-02","2023-11-15","2023-12-25","2024-01-01","2024-02-12","2024-02-13","2024-03-29",
+  "2024-04-21","2024-05-01","2024-05-30","2024-09-07","2024-10-12","2024-11-02","2024-11-15","2024-11-20",
+  "2024-12-25","2025-01-01","2025-03-03","2025-03-04","2025-04-18","2025-04-21","2025-05-01","2025-06-19",
+  "2025-09-07","2025-10-12","2025-11-02","2025-11-15","2025-11-20","2025-12-25","2026-01-01","2026-02-16",
+  "2026-02-17","2026-04-03","2026-04-21","2026-05-01","2026-06-04","2026-09-07","2026-10-12","2026-11-02",
+  "2026-11-15","2026-11-20","2026-12-25","2027-01-01","2027-02-08","2027-02-09","2027-03-26","2027-04-21",
+  "2027-05-01","2027-05-27","2027-09-07","2027-10-12","2027-11-02","2027-11-15","2027-11-20","2027-12-25",
+  "2028-01-01","2028-02-28","2028-02-29","2028-04-14","2028-04-21","2028-05-01","2028-06-15","2028-09-07",
+  "2028-10-12","2028-11-02","2028-11-15","2028-11-20","2028-12-25","2029-01-01","2029-02-12","2029-02-13",
+  "2029-03-30","2029-04-21","2029-05-01","2029-05-31","2029-09-07","2029-10-12","2029-11-02","2029-11-15",
+  "2029-11-20","2029-12-25","2030-01-01","2030-03-04","2030-03-05","2030-04-19","2030-04-21","2030-05-01",
+  "2030-06-20","2030-09-07","2030-10-12","2030-11-02","2030-11-15","2030-11-20","2030-12-25","2031-01-01",
+  "2031-02-24","2031-02-25","2031-04-11","2031-04-21","2031-05-01","2031-06-12","2031-09-07","2031-10-12",
+  "2031-11-02","2031-11-15","2031-11-20","2031-12-25","2032-01-01","2032-02-09","2032-02-10","2032-03-26",
+  "2032-04-21","2032-05-01","2032-05-27","2032-09-07","2032-10-12","2032-11-02","2032-11-15","2032-11-20",
+  "2032-12-25","2033-01-01","2033-02-28","2033-03-01","2033-04-15","2033-04-21","2033-05-01","2033-06-16",
+  "2033-09-07","2033-10-12","2033-11-02","2033-11-15","2033-11-20","2033-12-25","2034-01-01","2034-02-20",
+  "2034-02-21","2034-04-07","2034-04-21","2034-05-01","2034-06-08","2034-09-07","2034-10-12","2034-11-02",
+  "2034-11-15","2034-11-20","2034-12-25","2035-01-01","2035-02-05","2035-02-06","2035-03-23","2035-04-21",
+  "2035-05-01","2035-05-24","2035-09-07","2035-10-12","2035-11-02","2035-11-15","2035-11-20","2035-12-25",
+  "2036-01-01","2036-02-25","2036-02-26","2036-04-11","2036-04-21","2036-05-01","2036-06-12","2036-09-07",
+  "2036-10-12","2036-11-02","2036-11-15","2036-11-20","2036-12-25","2037-01-01","2037-02-16","2037-02-17",
+  "2037-04-03","2037-04-21","2037-05-01","2037-06-04","2037-09-07","2037-10-12","2037-11-02","2037-11-15",
+  "2037-11-20","2037-12-25","2038-01-01","2038-03-08","2038-03-09","2038-04-21","2038-04-23","2038-05-01",
+  "2038-06-24","2038-09-07","2038-10-12","2038-11-02","2038-11-15","2038-11-20","2038-12-25","2039-01-01",
+  "2039-02-21","2039-02-22","2039-04-08","2039-04-21","2039-05-01","2039-06-09","2039-09-07","2039-10-12",
+  "2039-11-02","2039-11-15","2039-11-20","2039-12-25","2040-01-01","2040-02-13","2040-02-14","2040-03-30",
+  "2040-04-21","2040-05-01","2040-05-31","2040-09-07","2040-10-12","2040-11-02","2040-11-15","2040-11-20",
+  "2040-12-25","2041-01-01","2041-03-04","2041-03-05","2041-04-19","2041-04-21","2041-05-01","2041-06-20",
+  "2041-09-07","2041-10-12","2041-11-02","2041-11-15","2041-11-20","2041-12-25","2042-01-01","2042-02-17",
+  "2042-02-18","2042-04-04","2042-04-21","2042-05-01","2042-06-05","2042-09-07","2042-10-12","2042-11-02",
+
+  "2042-11-15","2042-11-20","2042-12-25","2043-01-01","2043-02-09","2043-02-10","2043-03-27","2043-04-21",
+  "2043-05-01","2043-05-28","2043-09-07","2043-10-12","2043-11-02","2043-11-15","2043-11-20","2043-12-25",
+  "2044-01-01","2044-02-29","2044-03-01","2044-04-15","2044-04-21","2044-05-01","2044-06-16","2044-09-07",
+  "2044-10-12","2044-11-02","2044-11-15","2044-11-20","2044-12-25","2045-01-01","2045-02-20","2045-02-21",
+  "2045-04-07","2045-04-21","2045-05-01","2045-06-08","2045-09-07","2045-10-12","2045-11-02","2045-11-15",
+  "2045-11-20","2045-12-25","2046-01-01","2046-02-05","2046-02-06","2046-03-23","2046-04-21","2046-05-01",
+  "2046-05-24","2046-09-07","2046-10-12","2046-11-02","2046-11-15","2046-11-20","2046-12-25","2047-01-01",
+  "2047-02-25","2047-02-26","2047-04-12","2047-04-21","2047-05-01","2047-06-13","2047-09-07","2047-10-12",
+  "2047-11-02","2047-11-15","2047-11-20","2047-12-25","2048-01-01","2048-02-17","2048-02-18","2048-04-03",
+  "2048-04-21","2048-05-01","2048-06-04","2048-09-07","2048-10-12","2048-11-02","2048-11-15","2048-11-20",
+  "2048-12-25","2049-01-01","2049-03-01","2049-03-02","2049-04-16","2049-04-21","2049-05-01","2049-06-17",
+  "2049-09-07","2049-10-12","2049-11-02","2049-11-15","2049-11-20","2049-12-25","2050-01-01","2050-02-21",
+  "2050-02-22","2050-04-08","2050-04-21","2050-05-01","2050-06-09","2050-09-07","2050-10-12","2050-11-02",
+  "2050-11-15","2050-11-20","2050-12-25","2051-01-01","2051-02-13","2051-02-14","2051-03-31","2051-04-21",
+  "2051-05-01","2051-06-01","2051-09-07","2051-10-12","2051-11-02","2051-11-15","2051-11-20","2051-12-25",
+  "2052-01-01","2052-03-04","2052-03-05","2052-04-19","2052-04-21","2052-05-01","2052-06-20","2052-09-07",
+  "2052-10-12","2052-11-02","2052-11-15","2052-11-20","2052-12-25","2053-01-01","2053-02-17","2053-02-18",
+  "2053-04-04","2053-04-21","2053-05-01","2053-06-05","2053-09-07","2053-10-12","2053-11-02","2053-11-15",
+  "2053-11-20","2053-12-25","2054-01-01","2054-02-09","2054-02-10","2054-03-27","2054-04-21","2054-05-01",
+  "2054-05-28","2054-09-07","2054-10-12","2054-11-02","2054-11-15","2054-11-20","2054-12-25","2055-01-01",
+  "2055-03-01","2055-03-02","2055-04-16","2055-04-21","2055-05-01","2055-06-17","2055-09-07","2055-10-12",
+  "2055-11-02","2055-11-15","2055-11-20","2055-12-25","2056-01-01","2056-02-14","2056-02-15","2056-03-31",
+  "2056-04-21","2056-05-01","2056-06-01","2056-09-07","2056-10-12","2056-11-02","2056-11-15","2056-11-20",
+  "2056-12-25","2057-01-01","2057-03-05","2057-03-06","2057-04-20","2057-04-21","2057-05-01","2057-06-21",
+  "2057-09-07","2057-10-12","2057-11-02","2057-11-15","2057-11-20","2057-12-25","2058-01-01","2058-02-25",
+  "2058-02-26","2058-04-12","2058-04-21","2058-05-01","2058-06-13","2058-09-07","2058-10-12","2058-11-02",
+  "2058-11-15","2058-11-20","2058-12-25","2059-01-01","2059-02-10","2059-02-11","2059-03-28","2059-04-21",
+  "2059-05-01","2059-05-29","2059-09-07","2059-10-12","2059-11-02","2059-11-15","2059-11-20","2059-12-25",
+  "2060-01-01","2060-03-01","2060-03-02","2060-04-16","2060-04-21","2060-05-01","2060-06-17","2060-09-07",
+  "2060-10-12","2060-11-02","2060-11-15","2060-11-20","2060-12-25","2061-01-01","2061-02-21","2061-02-22",
+  "2061-04-08","2061-04-21","2061-05-01","2061-06-09","2061-09-07","2061-10-12","2061-11-02","2061-11-15",
+  "2061-11-20","2061-12-25","2062-01-01","2062-02-06","2062-02-07","2062-03-24","2062-04-21","2062-05-01",
+  "2062-05-25","2062-09-07","2062-10-12","2062-11-02","2062-11-15","2062-11-20","2062-12-25","2063-01-01",
+  "2063-02-26","2063-02-27","2063-04-13","2063-04-21","2063-05-01","2063-06-14","2063-09-07","2063-10-12",
+  "2063-11-02","2063-11-15","2063-11-20","2063-12-25","2064-01-01","2064-02-18","2064-02-19","2064-04-04",
+  "2064-04-21","2064-05-01","2064-06-05","2064-09-07","2064-10-12","2064-11-02","2064-11-15","2064-11-20",
+  "2064-12-25","2065-01-01","2065-02-09","2065-02-10","2065-03-27","2065-04-21","2065-05-01","2065-05-28",
+  "2065-09-07","2065-10-12","2065-11-02","2065-11-15","2065-11-20","2065-12-25","2066-01-01","2066-02-22",
+  "2066-02-23","2066-04-09","2066-04-21","2066-05-01","2066-06-10","2066-09-07","2066-10-12","2066-11-02",
+  "2066-11-15","2066-11-20","2066-12-25","2067-01-01","2067-02-14","2067-02-15","2067-04-01","2067-04-21",
+  "2067-05-01","2067-06-02","2067-09-07","2067-10-12","2067-11-02","2067-11-15","2067-11-20","2067-12-25",
+  "2068-01-01","2068-03-05","2068-03-06","2068-04-20","2068-04-21","2068-05-01","2068-06-21","2068-09-07",
+  "2068-10-12","2068-11-02","2068-11-15","2068-11-20","2068-12-25","2069-01-01","2069-02-25","2069-02-26",
+  "2069-04-12","2069-04-21","2069-05-01","2069-06-13","2069-09-07","2069-10-12","2069-11-02","2069-11-15",
+  "2069-11-20","2069-12-25","2070-01-01","2070-02-10","2070-02-11","2070-03-28","2070-04-21","2070-05-01",
+  "2070-05-29","2070-09-07","2070-10-12","2070-11-02","2070-11-15","2070-11-20","2070-12-25","2071-01-01",
+  "2071-03-02","2071-03-03","2071-04-17","2071-04-21","2071-05-01","2071-06-18","2071-09-07","2071-10-12",
+  "2071-11-02","2071-11-15","2071-11-20","2071-12-25","2072-01-01","2072-02-22","2072-02-23","2072-04-08",
+  "2072-04-21","2072-05-01","2072-06-09","2072-09-07","2072-10-12","2072-11-02","2072-11-15","2072-11-20",
+  "2072-12-25","2073-01-01","2073-02-06","2073-02-07","2073-03-24","2073-04-21","2073-05-01","2073-05-25",
+  "2073-09-07","2073-10-12","2073-11-02","2073-11-15","2073-11-20","2073-12-25","2074-01-01","2074-02-26",
+  "2074-02-27","2074-04-13","2074-04-21","2074-05-01","2074-06-14","2074-09-07","2074-10-12","2074-11-02",
+  "2074-11-15","2074-11-20","2074-12-25","2075-01-01","2075-02-18","2075-02-19","2075-04-05","2075-04-21",
+  "2075-05-01","2075-06-06","2075-09-07","2075-10-12","2075-11-02","2075-11-15","2075-11-20","2075-12-25",
+  "2076-01-01","2076-03-02","2076-03-03","2076-04-17","2076-04-21","2076-05-01","2076-06-18","2076-09-07",
+  "2076-10-12","2076-11-02","2076-11-15","2076-11-20","2076-12-25","2077-01-01","2077-02-22","2077-02-23",
+  "2077-04-09","2077-04-21","2077-05-01","2077-06-10","2077-09-07","2077-10-12","2077-11-02","2077-11-15",
+  "2077-11-20","2077-12-25","2078-01-01","2078-02-14","2078-02-15","2078-04-01","2078-04-21","2078-05-01",
+  "2078-06-02","2078-09-07","2078-10-12","2078-11-02","2078-11-15","2078-11-20","2078-12-25","2079-01-01",
+  "2079-03-06","2079-03-07","2079-04-21","2079-05-01","2079-06-22","2079-09-07","2079-10-12","2079-11-02",
+  "2079-11-15","2079-11-20","2079-12-25","2080-01-01","2080-02-19","2080-02-20","2080-04-05","2080-04-21",
+  "2080-05-01","2080-06-06","2080-09-07","2080-10-12","2080-11-02","2080-11-15","2080-11-20","2080-12-25",
+  "2081-01-01","2081-02-10","2081-02-11","2081-03-28","2081-04-21","2081-05-01","2081-05-29","2081-09-07",
+  "2081-10-12","2081-11-02","2081-11-15","2081-11-20","2081-12-25","2082-01-01","2082-03-02","2082-03-03",
+  "2082-04-17","2082-04-21","2082-05-01","2082-06-18","2082-09-07","2082-10-12","2082-11-02","2082-11-15",
+  "2082-11-20","2082-12-25","2083-01-01","2083-02-15","2083-02-16","2083-04-02","2083-04-21","2083-05-01",
+  "2083-06-03","2083-09-07","2083-10-12","2083-11-02","2083-11-15","2083-11-20","2083-12-25","2084-01-01",
+  "2084-02-07","2084-02-08","2084-03-24","2084-04-21","2084-05-01","2084-05-25","2084-09-07","2084-10-12",
+  "2084-11-02","2084-11-15","2084-11-20","2084-12-25","2085-01-01","2085-02-26","2085-02-27","2085-04-13",
+  "2085-04-21","2085-05-01","2085-06-14","2085-09-07","2085-10-12","2085-11-02","2085-11-15","2085-11-20",
+  "2085-12-25","2086-01-01","2086-02-11","2086-02-12","2086-03-29","2086-04-21","2086-05-01","2086-05-30",
+  "2086-09-07","2086-10-12","2086-11-02","2086-11-15","2086-11-20","2086-12-25","2087-01-01","2087-03-03",
+  "2087-03-04","2087-04-18","2087-04-21","2087-05-01","2087-06-19","2087-09-07","2087-10-12","2087-11-02",
+  "2087-11-15","2087-11-20","2087-12-25","2088-01-01","2088-02-23","2088-02-24","2088-04-09","2088-04-21",
+  "2088-05-01","2088-06-10","2088-09-07","2088-10-12","2088-11-02","2088-11-15","2088-11-20","2088-12-25",
+  "2089-01-01","2089-02-14","2089-02-15","2089-04-01","2089-04-21","2089-05-01","2089-06-02","2089-09-07",
+  "2089-10-12","2089-11-02","2089-11-15","2089-11-20","2089-12-25","2090-01-01","2090-02-27","2090-02-28",
+  "2090-04-14","2090-04-21","2090-05-01","2090-06-15","2090-09-07","2090-10-12","2090-11-02","2090-11-15",
+  "2090-11-20","2090-12-25","2091-01-01","2091-02-19","2091-02-20","2091-04-06","2091-04-21","2091-05-01",
+  "2091-06-07","2091-09-07","2091-10-12","2091-11-02","2091-11-15","2091-11-20","2091-12-25","2092-01-01",
+  "2092-02-11","2092-02-12","2092-03-28","2092-04-21","2092-05-01","2092-05-29","2092-09-07","2092-10-12",
+  "2092-11-02","2092-11-15","2092-11-20","2092-12-25","2093-01-01","2093-02-23","2093-02-24","2093-04-10",
+  "2093-04-21","2093-05-01","2093-06-11","2093-09-07","2093-10-12","2093-11-02","2093-11-15","2093-11-20",
+  "2093-12-25","2094-01-01","2094-02-15","2094-02-16","2094-04-02","2094-04-21","2094-05-01","2094-06-03",
+  "2094-09-07","2094-10-12","2094-11-02","2094-11-15","2094-11-20","2094-12-25","2095-01-01","2095-03-07",
+  "2095-03-08","2095-04-21","2095-04-22","2095-05-01","2095-06-23","2095-09-07","2095-10-12","2095-11-02",
+  "2095-11-15","2095-11-20","2095-12-25","2096-01-01","2096-02-27","2096-02-28","2096-04-13","2096-04-21",
+  "2096-05-01","2096-06-14","2096-09-07","2096-10-12","2096-11-02","2096-11-15","2096-11-20","2096-12-25",
+  "2097-01-01","2097-02-11","2097-02-12","2097-03-29","2097-04-21","2097-05-01","2097-05-30","2097-09-07",
+  "2097-10-12","2097-11-02","2097-11-15","2097-11-20","2097-12-25","2098-01-01","2098-03-03","2098-03-04",
+  "2098-04-18","2098-04-21","2098-05-01","2098-06-19","2098-09-07","2098-10-12","2098-11-02","2098-11-15",
+  "2098-11-20","2098-12-25","2099-01-01","2099-02-23","2099-02-24","2099-04-10","2099-04-21","2099-05-01",
+  "2099-06-11","2099-09-07","2099-10-12","2099-11-02","2099-11-15","2099-11-20","2099-12-25"
+]);
+
+/* ═══════════════════════════════════════════════════
+   CALENDÁRIO ANBIMA — HELPERS
+═══════════════════════════════════════════════════ */
+function toISO(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${dd}`;
+}
+
+function isBizDay(d) {
+  const dw = d.getDay();
+  if (dw === 0 || dw === 6) return false;                 // fim de semana
+  if (FERIADOS_ANBIMA.has(toISO(d))) return false;        // feriado nacional/SP
+  // B3 fecha em Véspera de Natal (24/12) e Véspera do Ano Novo (31/12) todo ano
+  const mm = d.getMonth(); // 0-indexed  (11 = dezembro)
+  const dd = d.getDate();
+  if (mm === 11 && (dd === 24 || dd === 31)) return false;
+  return true;
+}
+
+// Count business days: d1 exclusive → d2 inclusive
+function countBizDays(d1, d2) {
+  if (d2 <= d1) return 0;
+  let count = 0;
+  const cur = new Date(d1);
+  cur.setDate(cur.getDate() + 1);
+  while (cur <= d2) {
+    if (isBizDay(cur)) count++;
+    cur.setDate(cur.getDate() + 1);
+  }
+  return count;
+}
+
+// Count weekday holidays between d1 (exclusive) and d2 (inclusive)
+// Inclui vésperas de Natal (24/12) e Ano Novo (31/12) como não-úteis B3
+function countHolidaysInRange(d1, d2) {
+  if (d2 <= d1) return 0;
+  let count = 0;
+  const cur = new Date(d1);
+  cur.setDate(cur.getDate() + 1);
+  while (cur <= d2) {
+    const dw = cur.getDay();
+    if (dw !== 0 && dw !== 6) {
+      const mm = cur.getMonth(), dd = cur.getDate();
+      if (FERIADOS_ANBIMA.has(toISO(cur)) || (mm === 11 && (dd === 24 || dd === 31)))
+        count++;
+    }
+    cur.setDate(cur.getDate() + 1);
+  }
+  return count;
+}
+
+function onExpiryChange() {
+  const val    = document.getElementById('expiryDate').value;
+  const today  = new Date(); today.setHours(0,0,0,0);
+  const badge  = document.getElementById('duBadge');
+
+  if (!val) {
+    badge.style.display = 'none';
+    document.getElementById('duCount').textContent = '—';
+    document.getElementById('holidayWarn').textContent = '';
+    calc();
+    return;
+  }
+
+  const expiry   = new Date(val + 'T00:00:00');
+  const du       = countBizDays(today, expiry);
+  const holidays = countHolidaysInRange(today, expiry);
+
+  badge.style.display = 'flex';
+  document.getElementById('duCount').textContent = du + ' du';
+  document.getElementById('holidayWarn').textContent =
+    holidays > 0
+      ? `(${holidays} feriado${holidays > 1 ? 's' : ''} descontado${holidays > 1 ? 's' : ''})`
+      : '';
+  calc();
+  fetchDIRate(true);   // silently refresh DI rate
+}
+
+/* ═══════════════════════════════════════════════════
+   DI FUTURO — INTERPOLAÇÃO LINEAR
+═══════════════════════════════════════════════════ */
+
+function firstBizDayOfMonth(year, month) {   // month: 0-indexed
+  let d = new Date(year, month, 1);
+  while (!isBizDay(d)) d.setDate(d.getDate() + 1);
+  return d;
+}
+
+
+
+// Meta SELIC % a.a. — série BCB 4189 (retorna diretamente em % a.a., ex: 14.75)
+async function fetchSELIC_BCB() {
+  try {
+    const url = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.4189/dados/ultimos/1?formato=json';
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error('BCB 4189');
+    const json = await res.json();
+    const val  = parseFloat(json?.[0]?.valor);
+    if (!isNaN(val) && val > 0) return val;   // já em % a.a.
+  } catch(e) {}
+  return null;
+}
+
+// CDI diário — série BCB 11 (retorna % a.d. → converte para % a.a.)
+async function fetchCDI_BCB() {
+  try {
+    const url = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.11/dados/ultimos/1?formato=json';
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error('BCB 11');
+    const json = await res.json();
+    const val  = parseFloat(json?.[0]?.valor);   // % ao dia, ex: 0.0534
+    if (!isNaN(val) && val > 0) {
+      // Converte taxa diária → anual: (1 + r_d/100)^252 − 1
+      return (Math.pow(1 + val / 100, 252) - 1) * 100;
+    }
+  } catch(e) {}
+  return null;
+}
+
+async function fetchDIRate(silent) {
+  silent = silent || false;
+  const today   = new Date(); today.setHours(0,0,0,0);
+  const val     = document.getElementById('expiryDate').value;
+  const card    = document.getElementById('diCard');
+  const row     = document.getElementById('diRow');
+  const meth    = document.getElementById('diMethod');
+  const btn     = document.getElementById('btnDI');
+  const rateSrc = document.getElementById('rateSrc');
+
+  if (!val) {
+    if (!silent) {
+      row.textContent = '⚠ Selecione uma data de vencimento primeiro.';
+      card.classList.add('show');
+    }
+    return;
+  }
+
+  const expiry = new Date(val + 'T00:00:00');
+  const du     = countBizDays(today, expiry);
+  if (du <= 0) {
+    if (!silent) {
+      row.textContent = '⚠ Data de vencimento deve ser futura.';
+      card.classList.add('show');
+    }
+    return;
+  }
+
+  btn.textContent = '⟳';
+  btn.disabled = true;
+
+  // ── Busca curva DI completa via API oficial B3 — proxies em paralelo ───
+  const b3Url  = 'https://cotacao.b3.com.br/mds/api/v1/DerivativeQuotation/DI1';
+
+  let allContracts = null;
+  try {
+    const json = await fetchViaProxies(b3Url,
+      j => j?.BizSts?.cd === 'OK' && Array.isArray(j.Scty) && j.Scty.length > 0, 8000);
+    allContracts = json.Scty
+        .map(s => {
+          const mCode = s?.asset?.AsstSummry?.mtrtyCode;
+          const rate  = s?.SctyQtn?.curPrc;
+          if (!mCode || rate == null) return null;
+          const mat = new Date(mCode + 'T00:00:00');
+          return {
+            symb    : s.symb || '',
+            maturity: mat,
+            rate    : rate,           // já em % a.a. (ex: 14.302)
+            label   : mat.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
+          };
+        })
+        .filter(c => c && c.rate > 0 && c.rate < 50)
+        .sort((a, b) => a.maturity - b.maturity);
+  } catch(e) { allContracts = null; }
+
+  let rate      = null;
+  let methodTxt = '';
+  let rowHtml   = '';
+
+  if (allContracts && allContracts.length > 0) {
+    // Encontra vértice imediatamente anterior (lo) e posterior (hi) ao vencimento
+    let lo = null, hi = null;
+    for (const c of allContracts) {
+      if (c.maturity < expiry) {
+        lo = c;          // atualiza até o último antes do vencimento
+      } else if (c.maturity > expiry) {
+        hi = c; break;   // primeiro após o vencimento → para
+      } else {
+        lo = c; hi = null; break;   // vencimento coincide exatamente
+      }
+    }
+    if (lo) lo.du = countBizDays(today, lo.maturity);
+    if (hi) hi.du = countBizDays(today, hi.maturity);
+
+    if (lo && hi) {
+      const wDenom = hi.du - lo.du;
+      const w = wDenom !== 0 ? (du - lo.du) / wDenom : 0.5;
+      rate      = lo.rate + w * (hi.rate - lo.rate);
+      methodTxt = `Interpolação linear B3: ${lo.symb} (${lo.label}) ↔ ${hi.symb} (${hi.label})`;
+      rowHtml   = `📌 ${lo.symb} <span style="color:var(--text3)">(${lo.label}, ${lo.du} du)</span>: <b>${lo.rate.toFixed(4)}%</b><br>`
+                + `📌 ${hi.symb} <span style="color:var(--text3)">(${hi.label}, ${hi.du} du)</span>: <b>${hi.rate.toFixed(4)}%</b><br>`
+                + `⚖ w=${w.toFixed(4)} &rarr; <b style="color:var(--accent)">${rate.toFixed(4)}%</b> a.a. (${du} du)`;
+    } else if (lo) {
+      rate      = lo.rate;
+      methodTxt = `Vértice B3: ${lo.symb} (${lo.label})`;
+      rowHtml   = `📍 ${lo.symb} (${lo.label}, ${lo.du} du): <b>${rate.toFixed(4)}%</b> a.a.`;
+    } else if (hi) {
+      rate      = hi.rate;
+      methodTxt = `Vértice B3: ${hi.symb} (${hi.label})`;
+      rowHtml   = `📍 ${hi.symb} (${hi.label}, ${hi.du} du): <b>${rate.toFixed(4)}%</b> a.a.`;
+    }
+  }
+
+  // Fallback → BCB SELIC/CDI
+  if (rate === null) {
+    const cdi = await fetchCDI_BCB();
+    if (cdi !== null) {
+      rate      = cdi;
+      methodTxt = 'Fallback: SELIC/CDI via API BCB';
+      rowHtml   = `🏦 SELIC/CDI (BCB): <b>${rate.toFixed(4)}%</b> a.a.`;
+    }
+  }
+
+  btn.textContent = 'DI ↗';
+  btn.disabled    = false;
+
+  if (rate === null) {
+    if (!silent) {
+      row.innerHTML    = '❌ Não foi possível obter taxa DI. Insira manualmente.';
+      meth.textContent = '';
+      card.classList.add('show');
+    }
+    return;
+  }
+
+  document.getElementById('rate').value = rate.toFixed(4);
+  rateSrc.textContent = `(DI ${new Date().toLocaleDateString('pt-BR')})`;
+  row.innerHTML        = rowHtml;
+  meth.textContent     = methodTxt;
+  card.classList.add('show');
+  calc();
+}
+
+/* ═══════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════ */
+(function init() {
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  // Default expiry: 30 business days from today
+  let d = new Date(today), count = 0;
+  while (count < 30) {
+    d.setDate(d.getDate() + 1);
+    if (isBizDay(d)) count++;
+  }
+  document.getElementById('expiryDate').value = toISO(d);
+  // Restringe seleção de datas: mínimo amanhã, máximo 5 anos
+  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+  const maxDate   = new Date(today); maxDate.setFullYear(maxDate.getFullYear() + 5);
+  document.getElementById('expiryDate').min = toISO(tomorrow);
+  document.getElementById('expiryDate').max = toISO(maxDate);
+
+  const du       = countBizDays(today, d);
+  const holidays = countHolidaysInRange(today, d);
+  const badge    = document.getElementById('duBadge');
+  badge.style.display = 'flex';
+  document.getElementById('duCount').textContent      = du + ' du';
+  document.getElementById('holidayWarn').textContent  =
+    holidays > 0
+      ? `(${holidays} feriado${holidays > 1 ? 's' : ''} descontado${holidays > 1 ? 's' : ''})`
+      : '';
+
+  calc();
+
+  // Busca a Meta SELIC como taxa livre de risco padrão
+  fetchSELIC_BCB().then(selic => {
+    if (selic !== null) {
+      document.getElementById('rate').value = selic.toFixed(2);
+      document.getElementById('rateSrc').textContent = `(SELIC BCB ${new Date().toLocaleDateString('pt-BR')})`;
+      calc();
+    }
+  });
+})();
+</script>
+</body>
+</html>
